@@ -657,7 +657,7 @@ def fig_edges(gate: KANGate, points: torch.Tensor, figures: Path) -> None:
 
 
 def fig_closed(cl: dict, figures: Path) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(6.5, 3.25), gridspec_kw={"width_ratios": [1.15, 1]})
+    fig, axes = plt.subplots(1, 3, figsize=(7.4, 3.4), gridspec_kw={"width_ratios": [1.15, 0.6, 0.95]})
     ax = axes[0]
     keys = ["lowofmnist", "lowomnist", "lowocifar", "lowomlpsgd"]
     colors = [BLUE, ORANGE, AQUA, VIOLET]
@@ -674,30 +674,29 @@ def fig_closed(cl: dict, figures: Path) -> None:
     for (x, y), count in counts.items():
         if count > 1:
             ax.scatter(x, y, s=22, color=GRAY, edgecolor="white", linewidth=0.8, zorder=3)
-    # Inset: the 40-epoch runs within +-1.1%, one column per workload, so that
-    # nearby and coincident runs can be told apart.
-    ins = ax.inset_axes([0.27, 0.52, 0.42, 0.42])
-    for col, (key, color) in enumerate(zip(keys, colors, strict=True)):
-        near = [y for x, y in coordinates[key] if x == 40 and abs(y) <= 1.1]
-        for y, count in Counter(near).items():
-            ins.scatter(col, y, s=18, color=color, edgecolor="white", linewidth=0.6, zorder=3)
-            if count > 1:
-                ins.annotate(f"×{count}", (col, y), xytext=(7, 0), textcoords="offset points",
-                             ha="left", va="center", color=INK, fontsize=7)
-    ins.axhline(0, color=GRAY, lw=0.6)
-    ins.set_xlim(-0.6, 3.9)
-    ins.set_ylim(-1.1, 1.1)
-    ins.set_xticks([])
-    ins.tick_params(labelsize=7)
-    ins.set_title("runs at 40 epochs, |change| ≤ 1.1%", fontsize=7, loc="left")
-    ins.grid(axis="x", visible=False)
     ax.axhline(0, color=GRAY, lw=0.8)
     ax.set_xlabel("epochs used of 40")
     ax.set_ylabel("change in best val. loss vs.\nuncontrolled run (%)")
-    ax.set_title("Unseen-workload gates, with guard", loc="left")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.28), ncol=2,
-              columnspacing=0.9, handletextpad=0.3)
+    ax.set_title("Unseen-workload gates", loc="left")
+    handles, legend_labels = ax.get_legend_handles_labels()
+    # Middle panel: the 40-epoch runs within +-1.1%, one column per workload,
+    # so that nearby and coincident runs can be told apart.
     ax = axes[1]
+    for col, (key, color) in enumerate(zip(keys, colors, strict=True)):
+        near = [y for x, y in coordinates[key] if x == 40 and abs(y) <= 1.1]
+        for y, count in Counter(near).items():
+            ax.scatter(col, y, s=22, color=color, edgecolor="white", linewidth=0.8, zorder=3)
+            if count > 1:
+                ax.annotate(f"×{count}", (col, y), xytext=(0, 6), textcoords="offset points",
+                            ha="center", va="bottom", color=INK, fontsize=7)
+    ax.axhline(0, color=GRAY, lw=0.8)
+    ax.set_xlim(-0.6, 3.5)
+    ax.set_ylim(-1.1, 1.1)
+    ax.set_xticks([])
+    ax.set_xlabel("40-epoch runs\nby workload")
+    ax.set_title("At 40 epochs", loc="left")
+    ax.grid(axis="x", visible=False)
+    ax = axes[2]
     pairs = [("fmnistnoguard", "fmnistguard", "Fashion-MNIST"),
              ("cifarnoguard", "lowocifar", "CIFAR-10")]
     xs = np.arange(len(pairs))
@@ -708,12 +707,13 @@ def fig_closed(cl: dict, figures: Path) -> None:
             ax.annotate(f"{t}", (x, t), xytext=(0, 2), textcoords="offset points",
                         ha="center", va="bottom", color=INK)
     ax.set_xticks(xs, [p[2] for p in pairs])
-    ax.set_ylabel("learning-rate halvings in 12 runs")
     ax.set_ylim(0, max(cl[p[0]]["adj_total"] for p in pairs) * 1.3)
-    ax.set_title("Effect of the learning-rate guard", loc="left")
+    ax.set_title("LR halvings in 12 runs", loc="left")
     ax.legend(loc="upper left")
     ax.grid(axis="x", visible=False)
-    fig.tight_layout()
+    fig.legend(handles, legend_labels, loc="lower center", ncol=4, columnspacing=0.9,
+               handletextpad=0.3, frameon=False)
+    fig.tight_layout(w_pad=2.0, rect=(0, 0.07, 1, 1))
     save(fig, "closed_loop", figures)
 
 
