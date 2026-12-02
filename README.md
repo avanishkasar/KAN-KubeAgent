@@ -58,7 +58,7 @@ All results come from real training runs; no synthetic data enters any of them.
 - Live closed-loop control of 48 runs on unseen workloads: 1,502 of 1,920 epochs used (21.8% saved), with no significant change in best validation loss (Wilcoxon p = 0.51).
 - Learning-rate guard: without it the controller halved the learning rate up to 12 times in one run. With it, at most 3 halvings per run, and the worst single-run loss fell from +11.1% to +8.1% (Fashion-MNIST) and from +4.2% to +2.8% (CIFAR-10).
 
-The current write-up is the preprint *Hindsight-Supervised Symbolic Kolmogorov-Arnold Gates for Auditable Early Stopping of Neural Network Training*; tag `paper-v1` is the exact code, data and checkpoint it reports. Every number, table and figure in it is regenerated from the experiment outputs by `python -m experiments.paper_assets --out DIR`. Earlier drafts, including the IEEE conference draft that covers only the Fashion-MNIST workload, are in `paper/` and are superseded by the preprint.
+The current write-up is the preprint *Hindsight-Supervised Symbolic Kolmogorov-Arnold Gates for Auditable Early Stopping of Neural Network Training*; tag `arxiv-v1` is the exact code, data and checkpoint it reports. Every number, table and figure in it is regenerated from the experiment outputs by `python -m experiments.paper_assets --out DIR`. Earlier drafts, including the IEEE conference draft that covers only the Fashion-MNIST workload, are in `paper/` and are superseded by the preprint.
 
 ## Problem statement
 
@@ -186,7 +186,7 @@ See `research/literature/` for full annotated notes.
 | 4: Agent layer | LangGraph agents observing the real TrainJob |
 | 5: Integration | Wire agents, KAN gate, and real TrainJob control actions together |
 | 6: Dashboard | Done: live control room, KAN network view, research view |
-| 7: Paper | Preprint complete (tag paper-v1); next: cluster validation and larger models |
+| 7: Paper | Preprint complete (tag arxiv-v1); next: cluster validation and larger models |
 
 No fixed hard deadline is set yet; phases are sequenced by dependency, not calendar weeks.
 
