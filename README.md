@@ -58,7 +58,7 @@ All results come from real training runs; no synthetic data enters any of them.
 - Live closed-loop control of 48 runs on unseen workloads: 1,502 of 1,920 epochs used (21.8% saved), with no significant change in best validation loss (Wilcoxon p = 0.51).
 - Learning-rate guard: without it the controller halved the learning rate up to 12 times in one run. With it, at most 3 halvings per run, and the worst single-run loss fell from +11.1% to +8.1% (Fashion-MNIST) and from +4.2% to +2.8% (CIFAR-10).
 
-The full write-up is in `paper/kan_gate_jmlr.pdf` (being prepared for JMLR; `paper/methodsx/kan_gate_methodsx.pdf` is the same file, kept so older links still work). Every number, table and figure in it is regenerated from the experiment outputs by `python -m experiments.paper_methodsx`. The earlier IEEE conference draft, which covers only the Fashion-MNIST workload, is in `paper/`.
+The current write-up is the preprint *Hindsight-Supervised Symbolic Kolmogorov-Arnold Gates for Auditable Early Stopping of Neural Network Training*; tag `paper-v1` is the exact code, data and checkpoint it reports. Every number, table and figure in it is regenerated from the experiment outputs by `python -m experiments.paper_assets --out DIR`. Earlier drafts, including the IEEE conference draft that covers only the Fashion-MNIST workload, are in `paper/` and are superseded by the preprint.
 
 ## Problem statement
 
@@ -73,12 +73,14 @@ Neither approach gives you the exact formula that decided to stop a job.
 
 A team of agents watches a live Kubeflow TrainJob and proposes an action. Before that action is ever applied to the cluster, it must pass through a KAN (Kolmogorov-Arnold Network) gate, which:
 
-1. Takes in features of the current training state (loss plateau score, LR decay benefit, GPU-hours remaining vs. budget, gradient trend).
+1. Takes in five features of the current training state (loss plateau score, gradient trend, LR decay benefit, budget remaining, epochs since improvement).
 2. Outputs a decision: continue, adjust learning rate, or early-stop and reallocate.
-3. Exposes the learned symbolic formula behind that decision, for example:
+3. Exposes the learned symbolic formula behind that decision. The shipped gate (coefficients rounded; the raw output is clipped to 0-100) is:
 
 ```
-stop_score = 0.91 * plateau(loss_slope) + 0.12 * lr_decay_benefit - 0.40 * remaining_gpu_hours
+stop_score = 7.30*loss_plateau_score - 29.72*gradient_trend + 16.59*lr_decay_benefit
+           - 11.12*gpu_hours_remaining_vs_budget + 61.09*epochs_since_improvement
+           + 9.63*sin(2.64*loss_plateau_score - 8.22) + 53.07
 ```
 
 This formula is readable by a human reviewer, something no black-box scheduler or raw LLM judgement can provide.
@@ -121,11 +123,11 @@ python -m experiments.collect_curves --workload fmnist_cnn   # also mnist_cnn, c
 python -m experiments.generalization      # all policies, within-workload CV and leave-one-workload-out
 python -m experiments.benchmark           # the original single-workload benchmark
 python -m experiments.closed_loop --workload cifar10_cnn --gate lowo   # live control; --no-guard to disable the LR guard
-python -m kan_gate.train --curves experiments/data/curves*.jsonl       # train the deployed gate on all workloads
-python -m experiments.paper_methodsx      # numbers, tables and figures of the MethodsX article
+python -m kan_gate.train --curves experiments/data/curves*.jsonl --save-path kan_gate/checkpoints/retrained   # refit the gate on all workloads
+python -m experiments.paper_assets --out paper_assets   # numbers, tables and figures of the preprint
 ```
 
-Results land in experiments/results/. The MethodsX article is in paper/methodsx/ and the earlier IEEE conference draft in paper/.
+Results land in experiments/results/. Earlier paper drafts are in paper/.
 
 ## Repository structure
 
@@ -184,7 +186,7 @@ See `research/literature/` for full annotated notes.
 | 4: Agent layer | LangGraph agents observing the real TrainJob |
 | 5: Integration | Wire agents, KAN gate, and real TrainJob control actions together |
 | 6: Dashboard | Done: live control room, KAN network view, research view |
-| 7: Paper | MethodsX article complete (paper/methodsx/); next: cluster validation and larger models |
+| 7: Paper | Preprint complete (tag paper-v1); next: cluster validation and larger models |
 
 No fixed hard deadline is set yet; phases are sequenced by dependency, not calendar weeks.
 

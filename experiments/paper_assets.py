@@ -606,8 +606,10 @@ def fig_frontier(g: dict, figures: Path) -> None:
                 marker="s", ms=3, label="Patience, 1 to 20 epochs")
         for p in pat:
             if p["patience"] in (3, 5, 8) and p["regret"] <= 3.0:
+                offset = (-14, 16) if p["patience"] == 8 else (3, 5)
                 ax.annotate(f"p={p['patience']}", (p["regret"], p["saved"]), textcoords="offset points",
-                            xytext=(3, 5), color=INK2)
+                            xytext=offset, color=INK2, zorder=10,
+                            arrowprops={"arrowstyle": "-", "color": INK2, "lw": 0.6} if p["patience"] == 8 else None)
         for name, color, label in lines:
             pts = g["frontiers"][proto][name]
             ax.plot([p["regret"] for p in pts], [p["saved"] for p in pts], color=color, lw=1.8,
@@ -671,8 +673,10 @@ def fig_closed(cl: dict, figures: Path) -> None:
         ax.scatter(x, y, s=22, color=color, edgecolor="white", linewidth=0.8, label=label, zorder=3)
     for (x, y), count in counts.items():
         if count > 1:
-            ax.scatter(x, y, s=22 * count, facecolor=GRAY, edgecolor="white", zorder=4)
-            ax.annotate(str(count), (x, y), ha="center", va="center", color="white", zorder=5)
+            ax.scatter(x, y, s=40, facecolor="none", edgecolor=INK, linewidth=1.0, zorder=5)
+            ax.annotate(f"×{count}", (x, y), xytext=(-22, -14), textcoords="offset points",
+                        ha="center", va="center", color=INK, zorder=6,
+                        arrowprops={"arrowstyle": "-", "color": INK, "lw": 0.6})
     ax.axhline(0, color=GRAY, lw=0.8)
     ax.set_xlabel("epochs used of 40")
     ax.set_ylabel("change in best val. loss vs.\nuncontrolled run (%)")
