@@ -58,7 +58,7 @@ All results come from real training runs; no synthetic data enters any of them.
 - Live closed-loop control of 48 runs on unseen workloads: 1,502 of 1,920 epochs used (21.8% saved), with no significant change in best validation loss (Wilcoxon p = 0.51).
 - Learning-rate guard: without it the controller halved the learning rate up to 12 times in one run. With it, at most 3 halvings per run, and the worst single-run loss fell from +11.1% to +8.1% (Fashion-MNIST) and from +4.2% to +2.8% (CIFAR-10).
 
-The full write-up is the MethodsX article in `paper/methodsx/` (PDF: `paper/methodsx/kan_gate_methodsx.pdf`). Every number, table and figure in it is regenerated from the experiment outputs by `python -m experiments.paper_methodsx`. The earlier IEEE conference draft, which covers only the Fashion-MNIST workload, is in `paper/`.
+The full write-up is in `paper/kan_gate_jmlr.pdf` (being prepared for JMLR; `paper/methodsx/kan_gate_methodsx.pdf` is the same file, kept so older links still work). Every number, table and figure in it is regenerated from the experiment outputs by `python -m experiments.paper_methodsx`. The earlier IEEE conference draft, which covers only the Fashion-MNIST workload, is in `paper/`.
 
 ## Problem statement
 
