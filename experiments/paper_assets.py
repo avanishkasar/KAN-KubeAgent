@@ -673,10 +673,24 @@ def fig_closed(cl: dict, figures: Path) -> None:
         ax.scatter(x, y, s=22, color=color, edgecolor="white", linewidth=0.8, label=label, zorder=3)
     for (x, y), count in counts.items():
         if count > 1:
-            ax.scatter(x, y, s=40, facecolor="none", edgecolor=INK, linewidth=1.0, zorder=5)
-            ax.annotate(f"×{count}", (x, y), xytext=(-22, -14), textcoords="offset points",
-                        ha="center", va="center", color=INK, zorder=6,
-                        arrowprops={"arrowstyle": "-", "color": INK, "lw": 0.6})
+            ax.scatter(x, y, s=22, color=GRAY, edgecolor="white", linewidth=0.8, zorder=3)
+    # Inset: the 40-epoch runs within +-1.1%, one column per workload, so that
+    # nearby and coincident runs can be told apart.
+    ins = ax.inset_axes([0.27, 0.52, 0.42, 0.42])
+    for col, (key, color) in enumerate(zip(keys, colors, strict=True)):
+        near = [y for x, y in coordinates[key] if x == 40 and abs(y) <= 1.1]
+        for y, count in Counter(near).items():
+            ins.scatter(col, y, s=18, color=color, edgecolor="white", linewidth=0.6, zorder=3)
+            if count > 1:
+                ins.annotate(f"×{count}", (col, y), xytext=(7, 0), textcoords="offset points",
+                             ha="left", va="center", color=INK, fontsize=7)
+    ins.axhline(0, color=GRAY, lw=0.6)
+    ins.set_xlim(-0.6, 3.9)
+    ins.set_ylim(-1.1, 1.1)
+    ins.set_xticks([])
+    ins.tick_params(labelsize=7)
+    ins.set_title("runs at 40 epochs, |change| ≤ 1.1%", fontsize=7, loc="left")
+    ins.grid(axis="x", visible=False)
     ax.axhline(0, color=GRAY, lw=0.8)
     ax.set_xlabel("epochs used of 40")
     ax.set_ylabel("change in best val. loss vs.\nuncontrolled run (%)")

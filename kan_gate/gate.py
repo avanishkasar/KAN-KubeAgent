@@ -144,6 +144,9 @@ class KANGate:
 
         gate = cls.__new__(cls)
         gate.model = KAN.loadckpt(str(path))
+        # A loaded gate is used read-only; pykan autosave would write history to the
+        # directory recorded at training time, which need not exist on this machine.
+        gate.model.auto_save = False
         gate.width = width or [w[0] if isinstance(w, list) else w for w in gate.model.width]
         gate._formula_cache = None
         return gate
