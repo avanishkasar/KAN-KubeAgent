@@ -18,8 +18,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 from pathlib import Path
 
+import numpy as np
 import torch
 
 from kan_gate.features import FEATURE_NAMES, TrainingHistory, extract_features
@@ -117,13 +119,13 @@ def train_gate(rows, steps: int = 200, seed: int = 42, test_fraction: float = 0.
     return gate
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     src = parser.add_mutually_exclusive_group()
     src.add_argument("--synthetic", action="store_true",
                      help="Synthetic curves + reference-policy labels (baseline/testing).")
     src.add_argument("--curves", type=Path, nargs="+", default=None,
-                     help="Real learning-curve files (experiments/data/curves*.jsonl), "
+                     help="Real learning-curve files in the supplied order, "
                           "hindsight-labeled. The shipped checkpoint uses all four workloads.")
     parser.add_argument("--real-data-dir", type=Path, default=Path("kan_gate/data/real_runs"),
                         help="Harvested live runs, hindsight-labeled (default source).")
@@ -155,6 +157,13 @@ def main():
     if not rows:
         raise SystemExit("No labeled decision points found.")
     print(f"[kan_gate.train] {len(rows)} labeled decision points.")
+    # pykan uses both NumPy and PyTorch during fitting. Fix the CPU execution
+    # settings before constructing the model or running any decomposition.
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    torch.set_num_threads(1)
+    torch.use_deterministic_algorithms(True)
     gate = train_gate(rows, steps=args.steps, seed=args.seed)
     print(f"[kan_gate.train] Learned formula:\n  {gate.formula()}")
 

@@ -4,8 +4,11 @@ __pycache__/
 venv/
 .venv/
 
-# KAN checkpoints - regenerate via `python -m kan_gate.train`, don't commit
-kan_gate/checkpoints/
+# Keep only the release checkpoint; ignore local fits and pykan temporaries.
+kan_gate/checkpoints/*
+!kan_gate/checkpoints/kan_gate_cache_data
+!kan_gate/checkpoints/kan_gate_config.yml
+!kan_gate/checkpoints/kan_gate_state
 model/
 *.ckpt
 

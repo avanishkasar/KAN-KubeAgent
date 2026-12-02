@@ -55,13 +55,14 @@ def _edge_expression(model, layer: int, i: int, j: int) -> tuple[str, bool]:
     return "0", False
 
 
-def network(gate: KANGate) -> dict:
+def network(gate: KANGate, reference: torch.Tensor | None = None) -> dict:
     """Static structure: layers, active edges with their learned function
-    sampled over the input range each edge actually sees."""
+    sampled over the ranges induced by the supplied reference inputs."""
     model = gate.model
     sizes = _layer_sizes(model)
-    g = torch.Generator().manual_seed(0)
-    reference = torch.rand(_REFERENCE_BATCH, sizes[0], generator=g)
+    if reference is None:
+        g = torch.Generator().manual_seed(0)
+        reference = torch.rand(_REFERENCE_BATCH, sizes[0], generator=g)
     with torch.no_grad():
         model(reference)
         acts = [a.detach() for a in model.acts]
