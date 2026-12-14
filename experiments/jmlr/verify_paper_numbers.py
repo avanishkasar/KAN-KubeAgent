@@ -25,6 +25,7 @@ FIXED10 = "phase2c_fixed10.json"
 LCPFN = "phase2c_lcpfn.json"
 LCPFN_REL = "phase2c_lcpfn_rel.json"
 BUDGETSTOP = "phase2c_budgetstop.json"
+CADENCE = "phase2c_cadence.json"
 EXPANDED = "phase2c_cf3_relpat.json"
 FIVE_FOLD = "phase2c_cf5_relpat.json"
 EXTRA = "phase2c_extra.json"
@@ -50,7 +51,7 @@ WORDS = {word: str(i) for i, word in enumerate(
 )}
 NUMBER = re.compile(r"(?<!\w)(?:[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|"
                     + "|".join(WORDS) + r")(?!\w)", re.IGNORECASE)
-IDENTIFIERS = re.compile(r"\b(?:PD1|own v2|NAS-Bench-201|leave-one-benchmark-out)\b|"
+IDENTIFIERS = re.compile(r"\b(?:PD1|own v2|NAS-Bench-201|CIFAR-10-valid|leave-one-benchmark-out)\b|"
                          r"\\(?:cite\w*|ref|label)\{[^}]*\}", re.IGNORECASE)
 
 
@@ -547,7 +548,7 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     check_signs(audit, "mean-regret area points on LOBO LCBench, where patience", LCPFN_REL, [(LC, MEAN, lcpfn, True)])
     fx = "Fixed-fraction stop"
     fractions = key(BUDGETSTOP, "config", "fractions")
-    write("It stops every run unconditionally at evaluation", *(derive(q, fractions, operation="stop fraction") for q in fractions.value))
+    write("It stops every run, regardless of validation values, at evaluation", *(derive(q, fractions, operation="stop fraction") for q in fractions.value))
     fx_panels = list(archive(BUDGETSTOP)["panels"])
     fx_worse = sum(all(difference(BUDGETSTOP, pn, r, fx).value < 0 and significant(holm(BUDGETSTOP, pn, r, fx)) for r in RISKS)
                    for pn in fx_panels)
@@ -558,6 +559,14 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
                 [("lobo/nb201", r, fx, False) for r in RISKS])
     write("On LOBO LCBench its capped-regret and premature-stop frontier areas are",
           *(policy(BUDGETSTOP, LC, r, m, "area") for m in (fx, PAT) for r in RISKS))
+    gc = "Patience at gate checks"
+    write("On LOBO LCBench this timing change alone raises", difference(CADENCE, LC, PREMATURE, gc),
+          derive(-difference(CADENCE, LC, CAPPED, gc).value, difference(CADENCE, LC, CAPPED, gc), operation="negate"))
+    check_signs(audit, "points, both significant. The KAN veto's premature-stop gain", CADENCE, [(LC, r, gc, True) for r in RISKS])
+    write("The KAN veto's premature-stop gain of", difference(DELAY, LC, PREMATURE, KAN_VETO), difference(DELAY, LC, CAPPED, KAN_VETO))
+    others = [difference(CADENCE, pn, r, gc) for pn in archive(CADENCE)["panels"] if pn != LC for r in RISKS]
+    write("Elsewhere, gate-check timing changes patience by at most",
+          derive(max(abs(e.value) for e in others), *others, operation="max abs difference outside LOBO LCBench"))
     write("The {n}-feature KAN remains ahead", feature_count)
     check_signs(audit, "with both differences significant on LOBO LCBench and the premature-stop difference significant in the pooled panel",
                 WIDE, [(p, r, KAN, p == LC or r == PREMATURE) for p in (LC, POOL) for r in RISKS])
@@ -617,6 +626,11 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
                 [(OWN, PREMATURE, m, True) for m in (KAN_VETO, RIDGE_VETO)])
     check_signs(audit, "Without WMT in the source cohort, neither KAN veto gain", NOWMT, [(LC, r, KAN_VETO, False) for r in RISKS])
 
+    extra_veto_risks = ((LC, CAPPED), (LC, PREMATURE), (OWN, PREMATURE))
+    extra_veto_claim = "The {n}-feature KAN veto has significant frontier-area differences"
+    write(extra_veto_claim, extra_count, *(difference(EXTRA, p, r, KAN_VETO) for p, r in extra_veto_risks))
+    check_signs(audit, extra_veto_claim, EXTRA, [(p, r, KAN_VETO, True) for p, r in extra_veto_risks])
+
     write("With \\(K=", folds(FIVE_FOLD), *(difference(f, LC, r) for f in (FIVE_FOLD, EXPANDED) for r in RISKS), folds(EXPANDED))
     write("KAN veto differences remain positive and significant", *(difference(FIVE_FOLD, LC, r, KAN_VETO) for r in RISKS), folds(FIVE_FOLD))
     check_signs(audit, "KAN veto differences remain positive and significant", FIVE_FOLD, [(LC, r, KAN_VETO, True) for r in RISKS])
@@ -662,9 +676,8 @@ def main() -> int:
         r"\\begin\{abstract\}(.*?)\\end\{abstract\}",
         r"\\subsection\{An absolute patience count[^}]*\}(.*?)\\begin\{figure\}",
         r"\\subsection\{Is the gain from the unit or from reach\?\}(.*?)(?=\\subsection)",
-        r"\\subsection\{Standalone comparisons on the primary risks\}(.*?)(?=\\begin\{table\})",
-        r"\\subsection\{Veto and fixed-delay controls\}(.*?)(?=\\subsection)",
-        r"\\subsection\{Fold count and WMT sensitivity\}(.*?)(?=\\section)",
+        r"\\subsection\{Standalone comparisons on the primary risks\}(.*?)(?=\\subsection)",
+        r"\\subsection\{Vetoes, fixed delay, and sensitivity\}(.*?)(?=\\section)",
     )
     for pattern in sections:
         match = re.search(pattern, audit.text, re.DOTALL)
