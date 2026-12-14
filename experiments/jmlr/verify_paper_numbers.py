@@ -397,7 +397,7 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     cluster_counts = [derive(len(cohorts.value[cohort]), key(COHORT, "benchmarks", cohort), operation="count workloads")
                       for cohort in ("own_v2", "nb201")]
     write("Intervals and significance stars", *cluster_counts)
-    write("On LOBO own v2, the KAN veto changes", *own_veto)
+    write("On LOBO own v2, the KAN veto changes", *own_veto, cluster_counts[0])
     write("Analysis of the original", feature_count)
     check_signs(audit, "has nonsignificant capped-regret and premature-stop deficits", "phase2c_extra.json",
                 [(p, r, KAN, False) for p in (PD, "lowo/pd1") for r in RISKS])
@@ -430,7 +430,24 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
               for i, line in enumerate(operating, 1)
               if line.startswith((f"- {PAT} ", f"- {KAN} "))
               if (m := re.search(r"exceeds the source cap in (\d+) of (\d+) cells", line)) for j in (1, 2)]
-    write("At the prespecified operating points", *totals, feature_count, kan_tolerance_pct)
+    shown = derive(len({l.split("|")[1].strip() for l in operating if l.startswith("| ") and "---" not in l and "Panel" not in l}),
+                   Evidence(None, OPERATING), operation="count displayed panels")
+    write("At the prespecified operating points", shown, *totals[:2])
+    write("It exceeded the cap in", *totals[2:], feature_count, kan_tolerance_pct)
+    all_counts = []
+    for method in (PAT, KAN):
+        hits, cells = 0, 0
+        for p in PANELS.values():
+            for r in RISKS:
+                lo, hi = key(EXPANDED, "panels", p, "comparison", r, "cap_range").value
+                caps = [lo + (hi - lo) * i / 20 for i in range(21)]
+                risk = policy(EXPANDED, p, r, method, "points", "risk").value
+                for f in (0.25, 0.5, 0.75):
+                    i = min(range(21), key=lambda j: abs(caps[j] - f * hi))
+                    hits += risk[i] > caps[i]; cells += 1
+        all_counts += [derive(hits, key(EXPANDED, "panels"), operation=f"{method} exceedances over all panels"),
+                       derive(cells, key(EXPANDED, "panels"), operation="cells over all panels")]
+    write("Across all eight panels at the same caps", derive(len(PANELS), key(EXPANDED, "panels"), operation="count panels"), *all_counts)
     veto_savings = {risk: Counter() for risk in RISKS}
     point_sources = []
     for risk in RISKS:
@@ -462,10 +479,10 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
 
     write("We replay {n} control grids", Evidence(len((WIDE, FRACTION)), f"count({WIDE}, {FRACTION})"), folds(WIDE))
     epochs = [counts[0], epoch_max.value, *(k for k in counts if k > epoch_max.value)]
-    write("The wide absolute grid extends counts", *(derive(k, grid, operation="ordered distinct counts") for k in epochs))
+    write("The wide absolute-count grid extends counts", *(derive(k, grid, operation="ordered distinct counts") for k in epochs))
     fractions = key(FRACTION, "config", "patience_grid")
     write("The fraction-only grid uses", derive(len({k for k, _ in fractions.value}), fractions, operation="count distinct fractions"))
-    write("Both controls pair each setting", *(derive(d, grid, fractions, operation="ordered distinct deltas")
+    write("Both controls pair each setting", *(derive(round(100 * d, 6), grid, fractions, operation="ordered distinct deltas as percent")
                                              for d in sorted({d for _, d in grid.value})))
     write("On LOBO LCBench, widening the absolute grid", *(policy(f, LC, r, PAT, "area") for f in (EPOCH, WIDE) for r in RISKS))
     area_pairs = [[(policy(FRACTION, p, r, PAT, "area"), policy(EXPANDED, p, r, PAT, "area"))
@@ -476,12 +493,15 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
           derive(len(archive(EXPANDED)["panels"]), key(EXPANDED, "panels"), operation="count panels"))
     for start, panel, risks in (("On LOWO own v2, fraction-only", "lowo/own_v2", RISKS),
                                ("On LOWO LCBench its areas", "lowo/lcbench", RISKS),
-                               ("On LOBO PD1, adding", PD, (TEST_DROP,))):
+                               ):
         write(start, *(policy(f, panel, r, PAT, "area") for f in (FRACTION, EXPANDED) for r in risks))
+    write("On LOBO PD1, adding", *(policy(f, PD, TEST_DROP, PAT, "area") for f in (EXPANDED, FRACTION)))
     fixed_max = [derive(max(policy(FIXED10, p, r, PAT, "area").value for p in PANELS.values()),
                         *(policy(FIXED10, p, r, PAT, "area") for p in PANELS.values()), operation="max area over panels")
                  for r in RISKS]
     fixed_grid = key(FIXED10, "config", "patience_grid")
+    write("In these replays, the untuned", derive(100 * fixed_grid.value[0][0], fixed_grid, operation="fraction as percent"),
+          derive(fixed_grid.value[0][1], fixed_grid, operation="min delta"))
     write("A third control fixes patience at", derive(100 * fixed_grid.value[0][0], fixed_grid, operation="fraction as percent"),
           derive(fixed_grid.value[0][1], fixed_grid, operation="min delta"))
     write("Its capped-regret and premature-stop frontier areas are",
@@ -577,7 +597,7 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     check_signs(audit, "all significant. The premature-stop differences", NOWMT, [(p, CAPPED, KAN, True) for p in wmt_panels])
     write("The premature-stop differences were", *(difference(NOWMT, p, PREMATURE) for p in wmt_panels))
     check_signs(audit, "significant only in the pooled and LCBench panels", NOWMT, [(p, PREMATURE, KAN, p in (POOL, LC)) for p in wmt_panels])
-    write("On LOBO LCBench, excluding WMT", *after_wmt, *wmt_p)
+    write("On LOBO LCBench, the KAN veto gains are", *before_wmt, *after_wmt, *wmt_p)
 
 
 def main() -> int:
