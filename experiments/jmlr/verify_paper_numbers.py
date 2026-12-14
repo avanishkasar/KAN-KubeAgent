@@ -22,6 +22,7 @@ WIDE, FRACTION, PRECHELT, DELAY, NOWMT = (
 )
 EPOCH = "phase2c_cf3_points.json"
 FIXED10 = "phase2c_fixed10.json"
+LCPFN = "phase2c_lcpfn.json"
 EXPANDED = "phase2c_cf3_relpat.json"
 FIVE_FOLD = "phase2c_cf5_relpat.json"
 EXTRA = "phase2c_extra.json"
@@ -507,6 +508,28 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     write("Its capped-regret and premature-stop frontier areas are",
           *(policy(FIXED10, LC, r, PAT, "area") for r in RISKS), *fixed_max,
           *(policy(EXPANDED, "lowo/lcbench", r, PAT, "area") for r in RISKS))
+    headline_runs = (EXPANDED, EXTRA, PRECHELT, FIVE_FOLD, NOWMT, VETO, DELAY)
+    for phrase in ("No fitted standalone gate (KAN, ridge, or EBM) or adapted Prechelt rule significantly beats",
+                   "no fitted standalone gate (KAN, ridge, or EBM) has a Holm-significant advantage",
+                   "no fitted standalone gate (KAN, ridge, or EBM) or adapted Prechelt rule significantly beats expanded-grid patience in any panel"):
+        position = audit.sentence(phrase)
+        if not position:
+            continue
+        for run in headline_runs:
+            for panel, comparison in archive(run)["panels"].items():
+                for risk in RISKS:
+                    for name in comparison.get("comparison", {}).get(risk, {}).get("policies", {}):
+                        method = name.split(" | ")[0]
+                        if not name.endswith(" | full") or method == PAT or "veto" in method or "delay" in method:
+                            continue
+                        diff, p = difference(run, panel, risk, method), holm(run, panel, risk, method)
+                        wins = diff.value is not None and diff.value > 0 and bool(significant(p))
+                        audit.assertion(position, f"{phrase[:40]} ({run}, {panel}, {risk}, {method})", False, wins,
+                                        f"{diff.source} = {diff.value}; {p.source} = {p.value}")
+    lcpfn = "LC-PFN (probability of improvement)"
+    lcpfn_gains = [(LC, CAPPED), (LC, PREMATURE), ("lobo/nb201", CAPPED)]
+    write("In the same comparison it gains", *(difference(LCPFN, pn, r, lcpfn) for pn, r in lcpfn_gains))
+    check_signs(audit, "all significant. We did not rerun LC-PFN", LCPFN, [(pn, r, lcpfn, True) for pn, r in lcpfn_gains])
     write("The {n}-feature KAN remains ahead", feature_count)
     check_signs(audit, "with both differences significant on LOBO LCBench and the premature-stop difference significant in the pooled panel",
                 WIDE, [(p, r, KAN, p == LC or r == PREMATURE) for p in (LC, POOL) for r in RISKS])
