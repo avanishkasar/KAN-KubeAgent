@@ -567,6 +567,22 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     others = [difference(CADENCE, pn, r, gc) for pn in archive(CADENCE)["panels"] if pn != LC for r in RISKS]
     write("Elsewhere, gate-check timing changes patience by at most",
           derive(max(abs(e.value) for e in others), *others, operation="max abs difference outside LOBO LCBench"))
+    grid_md = "figures/operating_points_grids.md"
+    grid_rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in (RESULTS / grid_md).read_text(encoding="utf-8").splitlines()
+                 if l.startswith("| LOBO LCBench |")]
+    def grid_saved(label: str) -> list[float]:
+        return [float(r[4]) for r in grid_rows if r[3] == label]
+    frac = grid_saved("Patience x min_delta (fraction-only)") + grid_saved("Patience x min_delta (expanded)")
+    caps_ok = all(r[6] == "No" for r in grid_rows if r[3] in ("Patience x min_delta (fraction-only)", "Patience x min_delta (expanded)"))
+    audit.assertion(audit.sentence("At each of the six prespecified source caps"), "fraction grids below cap at LOBO LCBench caps", True, caps_ok, grid_md)
+    src = Evidence(None, grid_md)
+    write("At each of the six prespecified source caps", derive(len(grid_saved("Fixed-fraction stop")), src, operation="count caps"),
+          derive(min(frac), src, operation="min saved"), derive(max(frac), src, operation="max saved"))
+    write("At those caps, absolute-count patience saves nothing",
+          derive(max(grid_saved("Patience x min_delta (wide absolute-count)")), src, operation="max saved"),
+          derive(max(grid_saved("Fixed-fraction stop")), src, operation="max saved"))
+    audit.assertion(audit.sentence("At those caps, absolute-count patience saves nothing"), "absolute-count saves nothing", True,
+                    max(grid_saved("Patience x min_delta (absolute-count)")) == 0.0, grid_md)
     write("The {n}-feature KAN remains ahead", feature_count)
     check_signs(audit, "with both differences significant on LOBO LCBench and the premature-stop difference significant in the pooled panel",
                 WIDE, [(p, r, KAN, p == LC or r == PREMATURE) for p in (LC, POOL) for r in RISKS])
