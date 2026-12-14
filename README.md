@@ -33,6 +33,7 @@ All runs use `--workers 3 --seeds 5 --n-bootstrap 5000` and cross-fitting `--cro
 | Headline comparison, expanded patience grid | `phase2c_cf3_relpat.json` | `python -m experiments.jmlr.phase2c --patience-grid both --output experiments/results/jmlr/phase2c_cf3_relpat.json` |
 | Grid controls: wide absolute | `phase2c_widepat.json` | `... --no-ebm --patience-grid wide` |
 | Grid controls: fraction only | `phase2c_relonly.json` | `... --no-ebm --patience-grid rel` |
+| Grid controls: untuned 10% patience | `phase2c_fixed10.json` | `... --patience-grid fixed10` |
 | Prechelt rules | `phase2c_prechelt.json` | `... --no-ebm --patience-grid both --prechelt` |
 | Veto and fixed-delay controls | `phase2c_delay.json` | `... --no-ebm --patience-grid both --veto --delay-control` |
 | Seven-feature gates | `phase2c_extra.json` | `KAN_EXTRA_FEATURES=1 ... --no-ebm --patience-grid both --veto` |

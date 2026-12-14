@@ -21,6 +21,7 @@ WIDE, FRACTION, PRECHELT, DELAY, NOWMT = (
     f"phase2c_{name}.json" for name in ("widepat", "relonly", "prechelt", "delay", "nowmt_rel")
 )
 EPOCH = "phase2c_cf3_points.json"
+FIXED10 = "phase2c_fixed10.json"
 EXPANDED = "phase2c_cf3_relpat.json"
 FIVE_FOLD = "phase2c_cf5_relpat.json"
 EXTRA = "phase2c_extra.json"
@@ -477,6 +478,15 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
                                ("On LOWO LCBench its areas", "lowo/lcbench", RISKS),
                                ("On LOBO PD1, adding", PD, (TEST_DROP,))):
         write(start, *(policy(f, panel, r, PAT, "area") for f in (FRACTION, EXPANDED) for r in risks))
+    fixed_max = [derive(max(policy(FIXED10, p, r, PAT, "area").value for p in PANELS.values()),
+                        *(policy(FIXED10, p, r, PAT, "area") for p in PANELS.values()), operation="max area over panels")
+                 for r in RISKS]
+    fixed_grid = key(FIXED10, "config", "patience_grid")
+    write("A third control fixes patience at", derive(100 * fixed_grid.value[0][0], fixed_grid, operation="fraction as percent"),
+          derive(fixed_grid.value[0][1], fixed_grid, operation="min delta"))
+    write("Its capped-regret and premature-stop frontier areas are",
+          *(policy(FIXED10, LC, r, PAT, "area") for r in RISKS), *fixed_max,
+          *(policy(EXPANDED, "lowo/lcbench", r, PAT, "area") for r in RISKS))
     write("The {n}-feature KAN remains ahead", feature_count)
     check_signs(audit, "with both differences significant on LOBO LCBench and the premature-stop difference significant in the pooled panel",
                 WIDE, [(p, r, KAN, p == LC or r == PREMATURE) for p in (LC, POOL) for r in RISKS])
