@@ -23,6 +23,7 @@ WIDE, FRACTION, PRECHELT, DELAY, NOWMT = (
 EPOCH = "phase2c_cf3_points.json"
 FIXED10 = "phase2c_fixed10.json"
 LCPFN = "phase2c_lcpfn.json"
+LCPFN_REL = "phase2c_lcpfn_rel.json"
 EXPANDED = "phase2c_cf3_relpat.json"
 FIVE_FOLD = "phase2c_cf5_relpat.json"
 EXTRA = "phase2c_extra.json"
@@ -508,10 +509,10 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     write("Its capped-regret and premature-stop frontier areas are",
           *(policy(FIXED10, LC, r, PAT, "area") for r in RISKS), *fixed_max,
           *(policy(EXPANDED, "lowo/lcbench", r, PAT, "area") for r in RISKS))
-    headline_runs = (EXPANDED, EXTRA, PRECHELT, FIVE_FOLD, NOWMT, VETO, DELAY)
-    for phrase in ("No fitted standalone gate (KAN, ridge, or EBM) or adapted Prechelt rule significantly beats",
-                   "no fitted standalone gate (KAN, ridge, or EBM) has a Holm-significant advantage",
-                   "no fitted standalone gate (KAN, ridge, or EBM) or adapted Prechelt rule significantly beats expanded-grid patience in any panel"):
+    headline_runs = (EXPANDED, EXTRA, PRECHELT, FIVE_FOLD, NOWMT, VETO, DELAY, LCPFN_REL)
+    for phrase in ("No standalone learned score (KAN, ridge, EBM, or LC-PFN) or adapted Prechelt rule significantly beats",
+                   "no standalone learned score (KAN, ridge, EBM, or LC-PFN) has a Holm-significant advantage",
+                   "no standalone learned score (KAN, ridge, EBM, or LC-PFN) or adapted Prechelt rule significantly beats expanded-grid patience in any panel"):
         position = audit.sentence(phrase)
         if not position:
             continue
@@ -529,7 +530,20 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     lcpfn = "LC-PFN (probability of improvement)"
     lcpfn_gains = [(LC, CAPPED), (LC, PREMATURE), ("lobo/nb201", CAPPED)]
     write("In the same comparison it gains", *(difference(LCPFN, pn, r, lcpfn) for pn, r in lcpfn_gains))
-    check_signs(audit, "all significant. We did not rerun LC-PFN", LCPFN, [(pn, r, lcpfn, True) for pn, r in lcpfn_gains])
+    check_signs(audit, "all significant. Against expanded-grid patience", LCPFN, [(pn, r, lcpfn, True) for pn, r in lcpfn_gains])
+    rel_panels = list(archive(LCPFN_REL)["panels"])
+    both_worse = sum(all(difference(LCPFN_REL, pn, r, lcpfn).value < 0 and significant(holm(LCPFN_REL, pn, r, lcpfn)) for r in RISKS)
+                     for pn in rel_panels)
+    write("Against expanded-grid patience, LC-PFN has no significant gain",
+          derive(both_worse, key(LCPFN_REL, "panels"), operation="panels with both primary risks significantly worse"),
+          derive(len(rel_panels), key(LCPFN_REL, "panels"), operation="count panels"))
+    gains = [(pn, r) for pn in rel_panels for r in (*RISKS, MEAN, TEST_DROP)
+             if policy(LCPFN_REL, pn, r, lcpfn, "area").value is not None
+             and difference(LCPFN_REL, pn, r, lcpfn).value > 0 and significant(holm(LCPFN_REL, pn, r, lcpfn))]
+    audit.assertion(audit.sentence("Its only significant gain is"), "LC-PFN only significant gain", True,
+                    gains == [(LC, MEAN)], f"{LCPFN_REL} significant gains = {gains}")
+    write("Its only significant gain is", difference(LCPFN_REL, LC, MEAN, lcpfn), policy(LCPFN_REL, LC, MEAN, PAT, "area"))
+    check_signs(audit, "mean-regret area points on LOBO LCBench, where patience", LCPFN_REL, [(LC, MEAN, lcpfn, True)])
     write("The {n}-feature KAN remains ahead", feature_count)
     check_signs(audit, "with both differences significant on LOBO LCBench and the premature-stop difference significant in the pooled panel",
                 WIDE, [(p, r, KAN, p == LC or r == PREMATURE) for p in (LC, POOL) for r in RISKS])

@@ -35,6 +35,7 @@ All runs use `--workers 3 --seeds 5 --n-bootstrap 5000` and cross-fitting `--cro
 | Grid controls: fraction only | `phase2c_relonly.json` | `... --no-ebm --patience-grid rel` |
 | Grid controls: untuned 10% patience | `phase2c_fixed10.json` | `... --patience-grid fixed10` |
 | Prechelt rules | `phase2c_prechelt.json` | `... --no-ebm --patience-grid both --prechelt` |
+| LC-PFN vs expanded-grid patience | `phase2c_lcpfn_rel.json` | `python -m experiments.jmlr.phase2c_lcpfn --patience-grid both --output experiments/results/jmlr/phase2c_lcpfn_rel.json` (scores from `lcpfn_scores.json`) |
 | Veto and fixed-delay controls | `phase2c_delay.json` | `... --no-ebm --patience-grid both --veto --delay-control` |
 | Seven-feature gates | `phase2c_extra.json` | `KAN_EXTRA_FEATURES=1 ... --no-ebm --patience-grid both --veto` |
 | WMT exclusion | `phase2c_nowmt_rel.json` | `... --no-ebm --patience-grid both --veto --exclude pd1/translate_wmt__xformer_translate__64` |

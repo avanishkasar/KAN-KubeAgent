@@ -75,8 +75,13 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--n-bootstrap", type=int, default=5000)
+    ap.add_argument("--patience-grid", choices=("abs", "both"), default="abs")
+    ap.add_argument("--output", type=Path, default=OUT)
     ap.add_argument("--panels", default="lowo/own_v2,lobo/own_v2,lobo/lcbench,lobo/nb201,lobo/pd1,pooled,lowo/pd1,lowo/lcbench")
     args = ap.parse_args()
+    if args.patience_grid == "both":
+        from experiments.jmlr.patience_per_source import REL
+        L.PATIENCE[:] = list(L.PATIENCE) + REL
     own = {}
     for w in G.WORKLOAD_LABELS:
         path = B.REPO_ROOT / "experiments" / "data_v2" / f"curves_{w}.jsonl"
@@ -107,7 +112,8 @@ def main() -> None:
     for b in ("own_v2", "lcbench", "pd1"):
         panels[f"lowo/{b}"] = [(w, tuple(s for s in sources[b] if s != w), (w,)) for w in sources[b]]
     result = {"config": {"method": NAME, "scores": str(SCORES.name), "x5": "not used",
-                         "selection_rule": "as phase2c", "bootstrap": f"{args.n_bootstrap} draws"},
+                         "selection_rule": "as phase2c", "bootstrap": f"{args.n_bootstrap} draws",
+                         "patience_grid": [list(x) for x in L.PATIENCE]},
               "panels": {}}
     with TemporaryDirectory(prefix="phase2c-lcpfn-") as tmp:
         shared = vars(cohort).copy()
@@ -138,7 +144,7 @@ def main() -> None:
             result["panels"][name] = {"status": "complete", "target_curves": len(target_ix),
                                       "comparison": C.analyse(L.restrict_target(cohort, target_ix),
                                                               policies, args.n_bootstrap)}
-            L.write_result(OUT, result)
+            L.write_result(args.output, result)
             print(f"{name} done", flush=True)
 
 
