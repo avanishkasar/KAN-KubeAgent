@@ -1,0 +1,595 @@
+"""Audit the TMLR control tables and replay claims against the saved results."""
+
+from __future__ import annotations
+
+import json
+import re
+from collections import Counter
+from functools import cache
+from itertools import zip_longest
+from math import isfinite
+from pathlib import Path
+from statistics import mean
+from typing import Any, NamedTuple
+
+
+ROOT = Path(__file__).resolve().parents[2]
+PAPER = ROOT / "paper/tmlr/main.tex"
+RESULTS = ROOT / "experiments/results/jmlr"
+OPERATING = "figures/operating_points.md"
+WIDE, FRACTION, PRECHELT, DELAY, NOWMT = (
+    f"phase2c_{name}.json" for name in ("widepat", "relonly", "prechelt", "delay", "nowmt_rel")
+)
+EPOCH = "phase2c_cf3_points.json"
+EXPANDED = "phase2c_cf3_relpat.json"
+FIVE_FOLD = "phase2c_cf5_relpat.json"
+EXTRA = "phase2c_extra.json"
+VETO = "phase2c_veto.json"
+COHORT = "phase2_nb201_pd1.json"
+RISK_CONFIG = "phase2a_fix.json"
+CAPPED, PREMATURE, MEAN = "capped_val_regret_pct", "premature_rate_pct", "val_regret_pct"
+RISKS = (CAPPED, PREMATURE)
+TEST_DROP = "test_accuracy_drop_pp"
+RISK_LABELS = {"Capped validation regret": CAPPED, "Premature-stop rate": PREMATURE,
+               "Mean validation regret": MEAN, "Signed test-accuracy drop": TEST_DROP}
+PANELS = {
+    "LOWO own v2": "lowo/own_v2", "LOWO LCBench": "lowo/lcbench", "LOWO PD1": "lowo/pd1",
+    "LOBO own v2": "lobo/own_v2", "LOBO LCBench": "lobo/lcbench", "LOBO PD1": "lobo/pd1",
+    "LOBO NAS-Bench-201": "lobo/nb201", "Pooled": "pooled",
+}
+PAT, KAN, GL_UP = "Patience x min_delta", "KAN (hindsight)", "Prechelt GL/UP"
+FIXED, KAN_VETO, RIDGE_VETO = "Patience + fixed delay", "Patience + KAN veto", "Patience + ridge veto"
+OPERATING_POLICIES = ((EXPANDED, PAT), (EXPANDED, KAN), (DELAY, KAN_VETO), (DELAY, RIDGE_VETO), (DELAY, FIXED))
+ALPHA = 0.05  # Same cutoff as the star convention in figures_v2.py.
+WORDS = {word: str(i) for i, word in enumerate(
+    "zero one two three four five six seven eight nine ten".split()
+)}
+NUMBER = re.compile(r"(?<!\w)(?:[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|"
+                    + "|".join(WORDS) + r")(?!\w)", re.IGNORECASE)
+IDENTIFIERS = re.compile(r"\b(?:PD1|own v2|NAS-Bench-201|leave-one-benchmark-out)\b|"
+                         r"\\(?:cite\w*|ref|label)\{[^}]*\}", re.IGNORECASE)
+
+
+class Evidence(NamedTuple):
+    value: Any
+    source: str
+
+
+@cache
+def archive(file: str) -> dict[str, Any]:
+    return json.loads((RESULTS / file).read_text(encoding="utf-8"))
+
+
+def key(file: str, *path: str | int) -> Evidence:
+    pointer = "/".join(str(part).replace("~", "~0").replace("/", "~1") for part in path)
+    try:
+        value: Any = archive(file)
+        for part in path:
+            value = value[part]
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        value = None
+    return Evidence(value, f"{file}#/{pointer}")
+
+
+def derive(value: Any, *sources: Evidence, operation: str) -> Evidence:
+    return Evidence(value, f"{operation}({', '.join(dict.fromkeys(s.source for s in sources))})")
+
+
+def policy(file: str, panel: str, risk: str, method: str, *path: str | int) -> Evidence:
+    return key(file, "panels", panel, "comparison", risk, "policies", f"{method} | {risk} | full", *path)
+
+
+def difference(file: str, panel: str, risk: str, method: str = KAN) -> Evidence:
+    return policy(file, panel, risk, method, "minus_patience", "difference")
+
+
+def holm(file: str, panel: str, risk: str, method: str) -> Evidence:
+    # These headline comparisons use full fallback and the across-risk family.
+    # p_holm_within_family applies to claims explicitly made within one family.
+    result = policy(file, panel, risk, method, "minus_patience", "p_holm_all_risks")
+    if result.value is None:
+        legacy = policy(file, panel, risk, method, "minus_patience", "p_holm_all")
+        return legacy if legacy.value is not None else result
+    return result
+
+
+def significant(evidence: Evidence) -> bool | None:
+    return None if evidence.value is None else evidence.value < ALPHA
+
+
+class Audit:
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.results: list[tuple[int, str, str]] = []
+        self.checked: set[int] = set()
+
+    def record(self, offset: int, status: str, message: str) -> None:
+        self.results.append((self.text.count("\n", 0, offset) + 1, status, message))
+
+    def number(self, offset: int, printed: str, expected: Evidence, label: str,
+               *corroborating: Evidence) -> None:
+        self.checked.add(offset)
+        number = WORDS.get(printed.lower(), printed.replace(",", ""))
+        status, details = "PASS", []
+        for source in (expected, *corroborating):
+            try:
+                value = float(source.value)
+                observed = float(number)
+                if not isfinite(value):
+                    raise ValueError("nonfinite archive value")
+            except (TypeError, ValueError):
+                if status != "FAIL":
+                    status = "UNMATCHED"
+                details.append(source.source)
+                continue
+            rounded = f"{value:.{len(number.partition('.')[2])}f}"
+            wrong_sign = (number.startswith("+") and value < 0) or (number.startswith("-") and value > 0)
+            if float(rounded) != observed or wrong_sign:
+                status = "FAIL"
+            details.append(f"{source.source} = {source.value} (rounds to {rounded})")
+        self.record(offset, status, f"{label} {printed} -> {'; '.join(details)}")
+
+    def assertion(self, offset: int, label: str, claimed: bool, actual: bool | None, source: str) -> None:
+        status = "UNMATCHED" if actual is None else "PASS" if claimed == actual else "FAIL"
+        self.record(offset, status, f"{label} paper={claimed}, archive={actual} -> {source}")
+
+    def numbers(self, offset: int, text: str, expected: list[Evidence], label: str) -> None:
+        for match, source in zip_longest(prose_numbers(text), expected):
+            if match is None:
+                self.record(offset, "UNMATCHED", f"{label} missing paper value -> {source.source}")
+            else:
+                self.number(offset + match.start(), match[0], source or Evidence(None, "no mapped key"), label)
+
+    def sentence(self, start: str, *expected: Evidence) -> int:
+        prefix = r"\s+".join(map(re.escape, start.split())).replace(re.escape("{n}"), NUMBER.pattern)
+        match = re.search(prefix + r".*?\.(?=\s|$)", self.text, re.DOTALL)
+        if match is None:
+            self.record(0, "UNMATCHED", f"missing sentence beginning {start!r}")
+            return 0
+        if expected:
+            self.numbers(match.start(), match[0], list(expected), start)
+        return match.start()
+
+    def remaining(self, offset: int, text: str) -> None:
+        for match in prose_numbers(text):
+            if offset + match.start() not in self.checked:
+                self.number(offset + match.start(), match[0], Evidence(None, "no mapped key"), "prose")
+
+    def report(self) -> int:
+        counts = Counter(status for _, status, _ in self.results)
+        for line, status, message in sorted(self.results, key=lambda result: result[0]):
+            print(f"{status} {PAPER.relative_to(ROOT).as_posix()}:{line} {message}")
+        print("Summary: " + ", ".join(f"{counts[status]} {status}" for status in ("PASS", "FAIL", "UNMATCHED")))
+        return int(bool(counts["FAIL"] or counts["UNMATCHED"]))
+
+
+def check_table_cell(audit: Audit, offset: int, cell: str, fields: list[tuple[Evidence, Evidence | None]],
+                     label: str) -> None:
+    if cell.strip() in {"--", "---"}:
+        sources = [source for source, _ in fields]
+        audit.assertion(offset, f"{label} dash", True,
+                        all(s.value is None or not isfinite(s.value) for s in sources),
+                        ", ".join(s.source for s in sources))
+        return
+    for match, field in zip_longest(NUMBER.finditer(cell), fields):
+        expected, p_value = field or (Evidence(None, "no mapped key"), None)
+        if match is None:
+            audit.record(offset, "UNMATCHED", f"{label} missing paper value -> {expected.source}")
+            continue
+        position = offset + match.start()
+        audit.number(position, match[0], expected, label)
+        if p_value is not None:
+            star = re.match(r"\s*(?:\^\{\*\}|\^\*|\*|\$?\\sig\b)", cell[match.end():])
+            audit.assertion(position, f"{label} {match[0]} Holm star", bool(star), significant(p_value),
+                            f"{p_value.source} = {p_value.value}")
+
+
+def control_fields(table: str, panel: str, column: int, risk: str) -> list[tuple[Evidence, Evidence | None]]:
+    if table == "delay-control":
+        method = (FIXED, KAN_VETO, RIDGE_VETO)[column]
+        delta = difference(DELAY, panel, risk, method)
+        fields = [(delta, holm(DELAY, panel, risk, method))]
+        if delta.value is None or not isfinite(delta.value):
+            return fields  # Source usage is displayed only for evaluable target contrasts.
+        usage = key(DELAY, "panels", panel, "selection_usage", risk, method)
+        percent = derive(None if usage.value is None else 100 * mean(usage.value), usage, operation="100 × mean")
+        return [*fields, (percent, None)]
+    if table == "controls":
+        file = (EPOCH, WIDE, FRACTION, EXPANDED, WIDE, FRACTION)[column]
+        if column >= 4:
+            return [(difference(file, panel, risk), holm(file, panel, risk, KAN))]
+        return [(policy(file, panel, risk, PAT, "area"), None)]
+    if column == 1:
+        return [(difference(PRECHELT, panel, r, GL_UP), holm(PRECHELT, panel, r, GL_UP)) for r in RISKS]
+    return [(policy(PRECHELT, panel, r, GL_UP, "area"), None) for r in RISKS]
+
+
+def check_tables(audit: Audit, operating: list[str]) -> None:
+    tables: Counter[str] = Counter()
+    for match in re.finditer(r"\\begin\{table\}.*?\\end\{table\}", audit.text, re.DOTALL):
+        table = re.search(r"\\label\{tab:(controls|prechelt|delay-control|operating)\}", match[0])
+        if table is None:
+            continue
+        name = table[1]
+        tables[name] += 1
+        caption = re.search(r"^\\caption\{(.+)\}$", match[0], re.MULTILINE)
+        if caption is not None:
+            values = caption_values(name, operating)
+            audit.numbers(match.start() + caption.start(1), caption[1], values, f"tab:{name} caption")
+            if name != "operating":
+                audit.assertion(match.start() + caption.start(1), f"tab:{name} p-value criterion",
+                                bool(re.search(r"p\s*<", caption[1])), True, HOLM_CONVENTION)
+        risk_label = ""
+        row_counts: Counter[tuple[str, str]] = Counter()
+        for row in re.finditer(r"^([^\n]+?)\s*\\\\\s*$", match[0], re.MULTILINE):
+            for label in RISK_LABELS:
+                if rf"\textit{{{label}}}" in row[1]:
+                    risk_label = label
+            cells = list(re.finditer(r"[^&]+", row[1]))
+            panel_label = cells[0][0].strip()
+            if panel_label not in PANELS:
+                if " & " in row[1] and re.match(r"\s*(?:[\d$+-]|\\\()", cells[1][0]):
+                    audit.record(match.start() + row.start(), "UNMATCHED", f"tab:{name} unknown panel {panel_label!r}")
+                continue
+            panel = PANELS[panel_label]
+            if name == "operating":
+                index = row_counts[panel_label, risk_label]
+                row_counts[panel_label, risk_label] += 1
+                check_operating_row(audit, match.start() + row.start(1), row[1], panel_label, risk_label, index, operating)
+            else:
+                row_counts[panel_label, risk_label] += 1
+                if name != "prechelt" and risk_label not in RISK_LABELS:
+                    audit.record(match.start() + row.start(), "UNMATCHED", f"tab:{name} missing risk heading")
+                    continue
+                columns = {"controls": 6, "delay-control": 3, "prechelt": 2}[name]
+                if len(cells) != columns + 1:
+                    audit.record(match.start() + row.start(), "UNMATCHED", f"tab:{name} {panel_label} expected {columns} data cells")
+                for column, cell in enumerate(cells[1:columns + 1]):
+                    check_table_cell(audit, match.start() + row.start(1) + cell.start(), cell[0],
+                                     control_fields(name, panel, column, RISK_LABELS.get(risk_label, "")),
+                                     f"tab:{name} {panel_label} {risk_label}")
+        if name in {"controls", "delay-control"}:
+            for panel_label in PANELS:
+                for risk_label in RISK_LABELS:
+                    audit.assertion(match.start(), f"tab:{name} {panel_label} {risk_label} row",
+                                    True, row_counts[panel_label, risk_label] == 1, "expected exactly one row")
+        if name == "operating":
+            for panel_label in ("LOBO LCBench", "LOBO PD1", "LOBO own v2", "Pooled"):
+                for risk_label in ("Capped validation regret", "Premature-stop rate"):
+                    audit.assertion(match.start(), f"tab:operating {panel_label} {risk_label} row count",
+                                    True, row_counts[panel_label, risk_label] == len(operating_fractions(operating)),
+                                    "one row per prespecified cap")
+    for name in ("controls", "delay-control", "prechelt", "operating"):
+        audit.assertion(0, f"tab:{name} present once", True, tables[name] == 1, "manuscript table labels")
+
+
+def operating_rows(lines: list[str], panel: str, risk: str) -> dict[str, list[tuple[int, list[str]]]]:
+    prefix = f"| {panel} | {risk} |"
+    rows: dict[str, list[tuple[int, list[str]]]] = {}
+    for i, line in enumerate(lines, 1):
+        if line.startswith(prefix):
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            if len(cells) == 7:
+                rows.setdefault(cells[3], []).append((i, cells))
+    return rows
+
+
+def operating_fractions(lines: list[str]) -> list[Evidence]:
+    for i, line in enumerate(lines, 1):
+        if line.startswith("Full-budget fallback."):
+            return [Evidence(m[1], f"{OPERATING}:{i}#cap_fractions[{j}]")
+                    for j, m in enumerate(re.finditer(r"(\d+)%", line))]
+    return []
+
+
+def operating_point(panel: str, risk: str, fraction: Evidence) -> tuple[int, Evidence]:
+    cap_range = key(EXPANDED, "panels", panel, "comparison", risk, "cap_range")
+    saved = policy(EXPANDED, panel, risk, PAT, "points", "saved")
+    if cap_range.value is None or not saved.value or len(saved.value) < 2:
+        return 0, derive(None, cap_range, saved, operation="source cap")
+    lower, upper = cap_range.value
+    caps = [lower + (upper - lower) * (i / (len(saved.value) - 1)) for i in range(len(saved.value))]
+    point = min(range(len(caps)), key=lambda i: abs(caps[i] - float(fraction.value) * upper / 100))
+    return point, derive(caps[point], cap_range, fraction, operation=f"source cap[{point}]")
+
+
+def check_operating_row(audit: Audit, offset: int, row: str, panel_label: str,
+                        risk_label: str, index: int, lines: list[str]) -> None:
+    rows = operating_rows(lines, panel_label, risk_label)
+    fractions = operating_fractions(lines)
+    label = f"tab:operating {panel_label} {risk_label} row {index + 1}"
+    if index >= len(fractions) or any(
+        len(rows.get(method, [])) != len(fractions) for _, method in OPERATING_POLICIES
+    ):
+        audit.record(offset, "UNMATCHED", f"{label} -> {OPERATING}#table")
+        return
+    risk = RISK_LABELS[risk_label]
+    panel = PANELS[panel_label]
+    point, cap = operating_point(panel, risk, fractions[index])
+    cells = list(re.finditer(r"[^&]+", row))
+    if len(cells) != len(OPERATING_POLICIES) + 2:
+        audit.record(offset, "UNMATCHED", f"{label} malformed paper row")
+        return
+    md_rows = [rows[method][index] for _, method in OPERATING_POLICIES]
+    md_caps = [Evidence(md[2], f"{OPERATING}:{line}#column[3]") for line, md in md_rows]
+    audit.number(offset + cells[1].start(), cells[1][0].strip(), cap, label, *md_caps)
+    for (file, method), cell, (md_line, md) in zip(OPERATING_POLICIES, cells[2:], md_rows, strict=True):
+        position = offset + cell.start()
+        values = re.fullmatch(r"\s*(\d+\.\d+) / (\d+\.\d+)(\\textsuperscript\{\\\(\\dagger\\\)\})?\s*", cell[0])
+        if values is None:
+            audit.record(position, "UNMATCHED", f"{label} malformed {method} cell")
+            continue
+        sources = [policy(file, panel, risk, method, "points", field, point) for field in ("saved", "risk")]
+        for k, source in enumerate(sources):
+            audit.number(position + values.start(k + 1), values[k + 1], source, f"{label} {method}",
+                         Evidence(md[4 + k], f"{OPERATING}:{md_line}#column[{5 + k}]"))
+        target = sources[1]
+        exceeds = None if target.value is None or cap.value is None else target.value > cap.value
+        md_flag = md[6]
+        matches = None if exceeds is None else md_flag == ("Yes" if exceeds else "No") and bool(values[3]) == exceeds
+        audit.assertion(position, f"{label} {method} cap exceedance", True, matches,
+                        f"{target.source} > {cap.source} = {exceeds}; Markdown reports {md_flag}")
+
+
+def folds(file: str) -> Evidence:
+    source = key(file, "config", "source_scores")
+    match = re.search(r"over (\d+) groups", source.value or "")
+    return Evidence(int(match[1]) if match else None, source.source)
+
+
+HOLM_CONVENTION = "experiments/jmlr/figures_v2.py#table Holm cutoff"
+
+
+def caption_values(table: str, operating: list[str]) -> list[Evidence]:
+    cutoff = Evidence(ALPHA, HOLM_CONVENTION)
+    if table == "operating":
+        return operating_fractions(operating)
+    if table == "delay-control":
+        return [cutoff]
+    if table == "prechelt":
+        return [folds(PRECHELT), cutoff]
+    features = key(WIDE, "config", "features")
+    return [folds(WIDE), derive(len(features.value), features, operation="len"), cutoff]
+
+
+def prose_numbers(text: str) -> list[re.Match[str]]:
+    text = IDENTIFIERS.sub(lambda m: " " * len(m[0]), text)
+    text = re.sub(r"(?<=\d)--(?=\d)", "  ", text)
+    # Commas in a LaTeX math list are separators, including before three-digit elements.
+    text = re.sub(r"\\\(.*?\\\)", lambda m: m[0].replace(",", " ") if m[0].count(",") > 1 else m[0], text)
+    return list(NUMBER.finditer(text))
+
+
+def check_signs(audit: Audit, phrase: str, file: str, contrasts: list[tuple[str, str, str, bool]]) -> None:
+    position = audit.sentence(phrase)
+    if not position:
+        return
+    for panel, risk, method, claimed in contrasts:
+        p = holm(file, panel, risk, method)
+        audit.assertion(position, f"{phrase} ({panel}, {risk}, {method})", claimed, significant(p),
+                        f"{p.source} = {p.value}")
+
+
+LC, PD, OWN, POOL = "lobo/lcbench", "lobo/pd1", "lobo/own_v2", "pooled"
+
+
+def check_prose(audit: Audit, operating: list[str]) -> None:
+    write = audit.sentence
+    cohorts = key(COHORT, "benchmarks")
+    workloads = [w for benchmark in cohorts.value.values() for w in benchmark.values()]
+    definitions = [key(RISK_CONFIG, "config", k) for k in ("val_regret_clip_pct", "premature_regret_threshold_pct")]
+    features = key(EXPANDED, "config", "features")
+    feature_count = derive(len(features.value), features, operation="len")
+    before_wmt = [difference(DELAY, LC, r, KAN_VETO) for r in RISKS]
+    after_wmt = [difference(NOWMT, LC, r, KAN_VETO) for r in RISKS]
+    wmt_p = [holm(NOWMT, LC, r, KAN_VETO) for r in RISKS]
+    own_veto = [difference(DELAY, OWN, r, KAN_VETO) for r in (MEAN, PREMATURE)]
+
+    write("We replay stopping on", derive(sum(w["curves"] for w in workloads), cohorts, operation="sum workload curves"),
+          derive(len(workloads), cohorts, operation="count workloads"))
+    write("Capped regret averages validation regret capped at", *definitions)
+    extra_features = key(EXTRA, "config", "features")
+    extra_count = derive(len(extra_features.value), extra_features, operation="len")
+    for start in ("On leave-one-benchmark-out (LOBO) LCBench", "On mean regret, the"):
+        write(start, extra_count, difference(EXTRA, LC, MEAN))
+    write("On PD1, the {n}-feature Kolmogorov", extra_count)
+    cluster_counts = [derive(len(cohorts.value[cohort]), key(COHORT, "benchmarks", cohort), operation="count workloads")
+                      for cohort in ("own_v2", "nb201")]
+    write("Intervals and significance stars", *cluster_counts)
+    write("On LOBO own v2, the KAN veto changes", *own_veto)
+    write("Analysis of the original", feature_count)
+    check_signs(audit, "has nonsignificant capped-regret and premature-stop deficits", "phase2c_extra.json",
+                [(p, r, KAN, False) for p in (PD, "lowo/pd1") for r in RISKS])
+    check_signs(audit, "points, both significant", DELAY,
+                [(OWN, r, KAN_VETO, True) for r in (MEAN, PREMATURE)])
+
+    nb_budget = key(COHORT, "benchmarks", "nb201", "nb201/cifar10-valid", "evaluations", 0)
+    grid = key(WIDE, "config", "patience_grid")
+    expanded = key(EXPANDED, "config", "patience_grid")
+    counts = sorted({k for k, _ in grid.value})
+    epoch_max = derive(max(k for k, _ in expanded.value), expanded, operation="max epoch count")
+    # The descriptive envelope stores per-setting risks in the epoch-grid order.
+    epoch_settings = [(k, delta) for k, delta in grid.value if k <= epoch_max.value]
+    envelope = [key(EPOCH, "panels", "lobo/nb201", "comparison", r, "policies",
+                    f"{PAT} | envelope", "points", "risk") for r in RISKS]
+    capped, premature = (series.value for series in envelope)
+    premature_at_max = [v for (k, _), v in zip(epoch_settings, premature, strict=True) if k == epoch_max.value]
+    write("On NAS-Bench-201, whose budget is", nb_budget, epoch_max,
+          derive(min(premature_at_max), envelope[1], grid, operation="min premature-stop rate at max epoch count"))
+    write("The lowest capped regret across that grid", derive(min(capped), envelope[0], operation="min"),
+          key(EPOCH, "panels", "lobo/nb201", "comparison", CAPPED, "cap_range", 1))
+    savings = [policy(EPOCH, LC, r, PAT, "points", "saved") for r in RISKS]
+    write("On that mixture the absolute-count patience grid", derive(max(max(s.value) for s in savings), *savings, operation="max"))
+    kan_tolerance = key(RISK_CONFIG, "config", "tau")
+    kan_tolerance_pct = derive(100 * kan_tolerance.value, kan_tolerance, operation="fraction to percent")
+    write("On held-out LCBench, capped-regret",
+          *(policy(EXPANDED, LC, r, m, "area") for m in (PAT, KAN) for r in RISKS),
+          feature_count, kan_tolerance_pct)
+    totals = [Evidence(m[j], f"{OPERATING}:{i}#exceeds_count[{j - 1}]")
+              for i, line in enumerate(operating, 1)
+              if line.startswith((f"- {PAT} ", f"- {KAN} "))
+              if (m := re.search(r"exceeds the source cap in (\d+) of (\d+) cells", line)) for j in (1, 2)]
+    write("At the prespecified operating points", *totals, feature_count, kan_tolerance_pct)
+    veto_savings = {risk: Counter() for risk in RISKS}
+    point_sources = []
+    for risk in RISKS:
+        for fraction in operating_fractions(operating):
+            point, cap = operating_point(LC, risk, fraction)
+            baseline = policy(DELAY, LC, risk, PAT, "points", "saved", point)
+            for method in (KAN_VETO, RIDGE_VETO):
+                saved = policy(DELAY, LC, risk, method, "points", "saved", point)
+                target = policy(DELAY, LC, risk, method, "points", "risk", point)
+                point_sources.extend((cap, baseline, saved, target))
+                if all(source.value is not None for source in (cap, baseline, saved, target)):
+                    veto_savings[risk][method] += saved.value > baseline.value and (
+                        risk == CAPPED or target.value < cap.value
+                    )
+    premature_gains = veto_savings[PREMATURE]
+    complete = bool(point_sources) and all(source.value is not None for source in point_sources)
+    common_count = (
+        premature_gains[KAN_VETO]
+        if complete and premature_gains[KAN_VETO] == premature_gains[RIDGE_VETO]
+        else None
+    )
+    count = derive(common_count, *point_sources, operation="LCBench veto savings gains at fixed source caps")
+    offset = write("Both vetoes save more than expanded-grid patience", count)
+    audit.assertion(offset, "No LCBench veto savings gain at fixed capped-regret caps", True,
+                    not any(veto_savings[CAPPED].values()) if complete else None, DELAY)
+    frontier_caption = re.search(r"^\\caption\{(Source-cap operating points for LOBO LCBench with full-budget fallback\..*)\}$", audit.text, re.MULTILINE)
+    if frontier_caption:
+        audit.numbers(frontier_caption.start(1), frontier_caption[1], [*definitions, feature_count], "frontier caption")
+
+    write("We replay {n} control grids", Evidence(len((WIDE, FRACTION)), f"count({WIDE}, {FRACTION})"), folds(WIDE))
+    epochs = [counts[0], epoch_max.value, *(k for k in counts if k > epoch_max.value)]
+    write("The wide absolute grid extends counts", *(derive(k, grid, operation="ordered distinct counts") for k in epochs))
+    fractions = key(FRACTION, "config", "patience_grid")
+    write("The fraction-only grid uses", derive(len({k for k, _ in fractions.value}), fractions, operation="count distinct fractions"))
+    write("Both controls pair each setting", *(derive(d, grid, fractions, operation="ordered distinct deltas")
+                                             for d in sorted({d for _, d in grid.value})))
+    write("On LOBO LCBench, widening the absolute grid", *(policy(f, LC, r, PAT, "area") for f in (EPOCH, WIDE) for r in RISKS))
+    area_pairs = [[(policy(FRACTION, p, r, PAT, "area"), policy(EXPANDED, p, r, PAT, "area"))
+                   for r in RISKS] for p in PANELS.values()]
+    matched_panels = sum(all(a.value is not None and a.value == b.value for a, b in panel) for panel in area_pairs)
+    write("The fraction-only grid reaches", *(policy(FRACTION, LC, r, PAT, "area") for r in RISKS),
+          derive(matched_panels, *(s for panel in area_pairs for pair in panel for s in pair), operation="count matching panels"),
+          derive(len(archive(EXPANDED)["panels"]), key(EXPANDED, "panels"), operation="count panels"))
+    for start, panel, risks in (("On LOWO own v2, fraction-only", "lowo/own_v2", RISKS),
+                               ("On LOWO LCBench its areas", "lowo/lcbench", RISKS),
+                               ("On LOBO PD1, adding", PD, (TEST_DROP,))):
+        write(start, *(policy(f, panel, r, PAT, "area") for f in (FRACTION, EXPANDED) for r in risks))
+    write("The {n}-feature KAN remains ahead", feature_count)
+    check_signs(audit, "with both differences significant on LOBO LCBench and the premature-stop difference significant in the pooled panel",
+                WIDE, [(p, r, KAN, p == LC or r == PREMATURE) for p in (LC, POOL) for r in RISKS])
+
+    candidates = key(PRECHELT, "config", "prechelt", "candidates")
+    write("We compare expanded-grid patience", folds(PRECHELT))
+    write("Source calibration jointly considers",
+          *(derive(sum(c["rule"] == r for c in candidates.value), candidates, operation=f"count {r}")
+            for r in ("GL", "UP")))
+    prechelt_areas = [difference(PRECHELT, p, CAPPED, GL_UP) for p in PANELS.values()]
+    write("The adapted GL/UP baseline trails", derive(sum(a.value < 0 for a in prechelt_areas), *prechelt_areas, operation="count deficits"))
+
+    def grid_values(rule: str, field: str) -> list[float]:
+        return sorted({c[field] for c in candidates.value if c["rule"] == rule})
+
+    write("The generalization-loss (GL) rule", *(derive(v, candidates, operation="GL threshold")
+                                                for v in grid_values("GL", "alpha")))
+    strips = grid_values("UP", "k")
+    write("UP stops after", *(derive(v, candidates, operation="UP consecutive increases")
+                              for v in grid_values("UP", "s")),
+          *(derive(k, candidates, operation="absolute UP strip length") for k in strips if k >= 1),
+          *(derive(100 * k, candidates, operation="UP strip percent") for k in strips if k < 1))
+    check_signs(audit, "with Holm-significant deficits on LOBO LCBench, pooled, LOBO PD1, LOWO PD1, and LOWO LCBench", PRECHELT,
+                [(p, CAPPED, GL_UP, p in {LC, POOL, PD, "lowo/pd1", "lowo/lcbench"}) for p in PANELS.values()])
+    check_signs(audit, "Differences on both reported risks are nonsignificant", PRECHELT,
+                [(p, r, GL_UP, False) for p in (OWN, "lowo/own_v2", "lobo/nb201") for r in RISKS])
+
+    delays = key(DELAY, "config", "delay_control", "budget_fractions")
+    write("When patience proposes a stop, the control waits", *(key(DELAY, "config", "delay_control", "budget_fractions", i)
+                                                               for i in range(len(delays.value))))
+    fixed_deltas = [difference(DELAY, p, r, FIXED) for p in PANELS.values() for r in RISKS]
+    write("For capped regret and premature stopping, fixed delay stays within",
+          derive(max(abs(d.value) for d in fixed_deltas), *fixed_deltas, operation="max absolute difference"))
+    check_signs(audit, "with no Holm-significant differences", DELAY,
+                [(p, r, FIXED, False) for p in PANELS.values() for r in RISKS])
+    write("On LOBO LCBench, fixed delay gains", difference(DELAY, LC, MEAN, FIXED), difference(DELAY, LC, MEAN, KAN_VETO))
+    veto_zero = difference(DELAY, LC, MEAN, RIDGE_VETO)
+    audit.assertion(write("while both vetoes gain"), "both vetoes gain zero on mean regret", True,
+                    veto_zero.value == difference(DELAY, LC, MEAN, KAN_VETO).value == 0, veto_zero.source)
+    check_signs(audit, "a significant difference, while both vetoes", DELAY, [(LC, MEAN, FIXED, True)])
+    write("The ridge veto's capped-regret gain on that panel", difference(VETO, LC, CAPPED, RIDGE_VETO), folds(VETO),
+          difference(FIVE_FOLD, LC, CAPPED, RIDGE_VETO), folds(FIVE_FOLD))
+    write("For the {n} primary risks, only LOBO LCBench", derive(len(RISKS), key(DELAY, "panels", LC, "comparison"), operation="count primary risks"),
+          *before_wmt, *(difference(DELAY, LC, r, RIDGE_VETO) for r in RISKS))
+    position = write("only LOBO LCBench shows significant gains")
+    for method in (KAN_VETO, RIDGE_VETO):
+        for p in PANELS.values():
+            for r in RISKS:
+                pv = holm(DELAY, p, r, method)
+                delta = difference(DELAY, p, r, method)
+                gain = None if pv.value is None or delta.value is None else pv.value < ALPHA and delta.value > 0
+                audit.assertion(position, f"{p} {r} {method} significant gain", p == LC, gain,
+                                f"{pv.source} = {pv.value}; {delta.source} = {delta.value}")
+    write("On LOBO own v2, both vetoes", *(derive(-d.value, d, operation="size of reduction")
+                                           for d in (own_veto[1], difference(DELAY, OWN, PREMATURE, RIDGE_VETO))))
+    check_signs(audit, "both vetoes significantly reduce", DELAY, [(OWN, PREMATURE, m, True) for m in (KAN_VETO, RIDGE_VETO)])
+    check_signs(audit, "Without WMT in the source cohort, neither KAN veto gain", NOWMT, [(LC, r, KAN_VETO, False) for r in RISKS])
+
+    write("With \\(K=", folds(FIVE_FOLD), *(difference(f, LC, r) for f in (FIVE_FOLD, EXPANDED) for r in RISKS), folds(EXPANDED))
+    write("KAN veto differences remain positive and significant", *(difference(FIVE_FOLD, LC, r, KAN_VETO) for r in RISKS), folds(FIVE_FOLD))
+    check_signs(audit, "KAN veto differences remain positive and significant", FIVE_FOLD, [(LC, r, KAN_VETO, True) for r in RISKS])
+    pooled = [difference(FIVE_FOLD, POOL, r) for r in RISKS]
+    pooled_equal = pooled[0].value if len({f"{p.value:.1f}" for p in pooled}) == 1 else None
+    write("The pooled KAN differences remain negative and significant", derive(pooled_equal, *pooled, operation="shared rounded difference"),
+          *(difference(FIVE_FOLD, POOL, r, KAN_VETO) for r in RISKS))
+    check_signs(audit, "The pooled KAN differences remain negative and significant", FIVE_FOLD,
+                [(POOL, r, m, m == KAN) for r in RISKS for m in (KAN, KAN_VETO)])
+    write(r"The \(K=", folds(FIVE_FOLD))
+    completed = key(FIVE_FOLD, "panels")
+    write("The expanded-grid sensitivity covers", derive(sum(p["status"] == "complete" for p in completed.value.values()),
+                                                         completed, operation="count complete panels"))
+
+    pd1 = key(COHORT, "benchmarks", "pd1")
+    first, every = (key(COHORT, "config", k) for k in ("first_check", "check_every"))
+    decision_points = {name: w["curves"] * sum(len(range(first.value, n, every.value)) for n in w["evaluations"])
+                       for name, w in pd1.value.items()}
+    wmt = key(NOWMT, "config", "excluded_workloads", 0)
+    write("WMT accounts for about", derive(100 * decision_points[wmt.value] / sum(decision_points.values()), pd1, wmt, first, every,
+                                         operation="WMT share of scheduled PD1 checks (%)"))
+    for start, p in (("Removing WMT in the earlier", PD), ("The same exclusion moved", LC)):
+        write(start, *(difference(f, p, CAPPED) for f in ("phase2c.json", "phase2c_nowmt.json")))
+    risk_keys = key(NOWMT, "panels", LC, "comparison")
+    write("We repeated the WMT exclusion", folds(NOWMT), derive(len(risk_keys.value), risk_keys, operation="count risks"))
+    write("The exclusion is global", *(key(f, "panels", PD, "target_curves") for f in (EXPANDED, NOWMT)))
+    write("On LOBO LCBench, only the sources change", key(NOWMT, "panels", LC, "target_curves"))
+    wmt_panels = (PD, "lowo/pd1", POOL, LC)
+    write("The capped-regret differences were", *(difference(NOWMT, p, CAPPED) for p in wmt_panels))
+    check_signs(audit, "all significant. The premature-stop differences", NOWMT, [(p, CAPPED, KAN, True) for p in wmt_panels])
+    write("The premature-stop differences were", *(difference(NOWMT, p, PREMATURE) for p in wmt_panels))
+    check_signs(audit, "significant only in the pooled and LCBench panels", NOWMT, [(p, PREMATURE, KAN, p in (POOL, LC)) for p in wmt_panels])
+    write("On LOBO LCBench, excluding WMT", *after_wmt, *wmt_p)
+
+
+def main() -> int:
+    audit = Audit(PAPER.read_text(encoding="utf-8"))
+    operating = (RESULTS / OPERATING).read_text(encoding="utf-8").splitlines()
+    check_tables(audit, operating)
+    check_prose(audit, operating)
+    # Check for additional numbers in the audited prose, including after line wrapping.
+    sections = (
+        r"\\begin\{abstract\}(.*?)\\end\{abstract\}",
+        r"\\subsection\{An absolute patience count[^}]*\}(.*?)\\begin\{figure\}",
+        r"\\subsection\{Is the gain from the unit or from reach\?\}(.*?)(?=\\subsection)",
+        r"\\subsection\{Standalone comparisons on the primary risks\}(.*?)(?=\\begin\{table\})",
+        r"\\subsection\{Veto and fixed-delay controls\}(.*?)(?=\\subsection)",
+        r"\\subsection\{Fold count and WMT sensitivity\}(.*?)(?=\\section)",
+    )
+    for pattern in sections:
+        match = re.search(pattern, audit.text, re.DOTALL)
+        if match:
+            audit.remaining(match.start(1), match[1])
+    return audit.report()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,261 @@
+{
+ "n_fits": 1240,
+ "reference": "observed decision points, 1,000 per benchmark (own v2, LCBench, NB201, PD1), seed 0, per x5 mode; effects = feature at its 95th minus 5th percentile",
+ "percentiles_5_95": {
+  "x5_div30": [
+   [
+    0.0,
+    0.0,
+    0.05685816705226898,
+    0.0
+   ],
+   [
+    1.0,
+    1.0,
+    0.8999999761581421,
+    1.0
+   ]
+  ],
+  "x5_div_budget": [
+   [
+    0.0,
+    0.0,
+    0.05999999865889549,
+    0.0
+   ],
+   [
+    1.0,
+    1.0,
+    0.9200000166893005,
+    0.5299999713897705
+   ]
+  ]
+ },
+ "effect_threshold": 5.0,
+ "by_label": {
+  "hindsight": {
+   "fits": 620,
+   "fully_symbolic": 620,
+   "terms_median": 6.0,
+   "features_used_share": {
+    "loss_plateau_score": 1.0,
+    "lr_decay_benefit": 0.9983870967741936,
+    "gpu_hours_remaining_vs_budget": 1.0,
+    "epochs_since_improvement": 1.0
+   },
+   "effect_direction_counts": {
+    "loss_plateau_score": {
+     "positive": 618,
+     "negative": 0,
+     "negligible": 2
+    },
+    "lr_decay_benefit": {
+     "positive": 342,
+     "negative": 181,
+     "negligible": 97
+    },
+    "gpu_hours_remaining_vs_budget": {
+     "positive": 2,
+     "negative": 599,
+     "negligible": 19
+    },
+    "epochs_since_improvement": {
+     "positive": 566,
+     "negative": 0,
+     "negligible": 54
+    }
+   },
+   "effect_size_p10_p50_p90": {
+    "loss_plateau_score": [
+     44.42947927117347,
+     60.99785522580147,
+     80.35724704799055
+    ],
+    "lr_decay_benefit": [
+     -12.132884957718852,
+     6.6119985120296505,
+     16.495712698048358
+    ],
+    "gpu_hours_remaining_vs_budget": [
+     -45.54631862845421,
+     -22.88986003649235,
+     -9.538162981486312
+    ],
+    "epochs_since_improvement": [
+     5.5300288368091,
+     15.368609931826587,
+     32.88049355995656
+    ]
+   },
+   "seed_spearman_p10_p50_p90": [
+    0.9203353070134555,
+    0.9731667449328361,
+    0.9928455181616492
+   ],
+   "fold_spearman_p10_p50_p90": [
+    0.9826290020735026,
+    0.9914819824398937,
+    0.9969772427461313
+   ],
+   "cross_panel_spearman_p10_p50_p90": [
+    0.723495794341521,
+    0.9708196047595119,
+    0.9944593667324764
+   ],
+   "per_panel": {
+    "pooled/x5_div30": {
+     "folds": 5,
+     "median_rho": 0.9924480701768057,
+     "min_rho": 0.9836600509670365
+    },
+    "pooled/x5_div_budget": {
+     "folds": 5,
+     "median_rho": 0.9962087582203646,
+     "min_rho": 0.9929532976673155
+    },
+    "lowo/own_v2/x5_div30": {
+     "folds": 4,
+     "median_rho": 0.9893998986083767,
+     "min_rho": 0.9805718547931169
+    },
+    "lowo/own_v2/x5_div_budget": {
+     "folds": 4,
+     "median_rho": 0.9912570157821188,
+     "min_rho": 0.9796442998268831
+    },
+    "lowo/pd1/x5_div30": {
+     "folds": 14,
+     "median_rho": 0.9965802261232465,
+     "min_rho": 0.9793596767958024
+    },
+    "lowo/pd1/x5_div_budget": {
+     "folds": 14,
+     "median_rho": 0.9950226444081414,
+     "min_rho": 0.966172959415836
+    },
+    "lowo/lcbench/x5_div30": {
+     "folds": 35,
+     "median_rho": 0.9894668686597455,
+     "min_rho": 0.9690280208073809
+    },
+    "lowo/lcbench/x5_div_budget": {
+     "folds": 35,
+     "median_rho": 0.9920180641154785,
+     "min_rho": 0.9609508831950491
+    }
+   }
+  },
+  "rule": {
+   "fits": 620,
+   "fully_symbolic": 620,
+   "terms_median": 7.0,
+   "features_used_share": {
+    "loss_plateau_score": 1.0,
+    "lr_decay_benefit": 0.9951612903225806,
+    "gpu_hours_remaining_vs_budget": 1.0,
+    "epochs_since_improvement": 0.85
+   },
+   "effect_direction_counts": {
+    "loss_plateau_score": {
+     "positive": 612,
+     "negative": 4,
+     "negligible": 4
+    },
+    "lr_decay_benefit": {
+     "positive": 523,
+     "negative": 1,
+     "negligible": 96
+    },
+    "gpu_hours_remaining_vs_budget": {
+     "positive": 2,
+     "negative": 616,
+     "negligible": 2
+    },
+    "epochs_since_improvement": {
+     "positive": 230,
+     "negative": 3,
+     "negligible": 387
+    }
+   },
+   "effect_size_p10_p50_p90": {
+    "loss_plateau_score": [
+     38.79239282319546,
+     56.503575625061984,
+     65.2549472153902
+    ],
+    "lr_decay_benefit": [
+     3.1733163979530294,
+     11.62231748020649,
+     17.9956174002409
+    ],
+    "gpu_hours_remaining_vs_budget": [
+     -55.48404580054284,
+     -39.94805461859703,
+     -25.170230315089224
+    ],
+    "epochs_since_improvement": [
+     0.0,
+     2.9504653736948967,
+     15.154479179549224
+    ]
+   },
+   "seed_spearman_p10_p50_p90": [
+    0.8771810694412175,
+    0.9651700297599318,
+    0.9915040387257837
+   ],
+   "fold_spearman_p10_p50_p90": [
+    0.9781884572537343,
+    0.9905853922354813,
+    0.9965879293174389
+   ],
+   "cross_panel_spearman_p10_p50_p90": [
+    0.9837234421003639,
+    0.9917984127547996,
+    0.9970037305362923
+   ],
+   "per_panel": {
+    "pooled/x5_div30": {
+     "folds": 5,
+     "median_rho": 0.990087201441654,
+     "min_rho": 0.9851077755879136
+    },
+    "pooled/x5_div_budget": {
+     "folds": 5,
+     "median_rho": 0.9935683518261107,
+     "min_rho": 0.9852439776691276
+    },
+    "lowo/own_v2/x5_div30": {
+     "folds": 4,
+     "median_rho": 0.9870315521072899,
+     "min_rho": 0.9755388499862919
+    },
+    "lowo/own_v2/x5_div_budget": {
+     "folds": 4,
+     "median_rho": 0.9833308377218136,
+     "min_rho": 0.9790907483229098
+    },
+    "lowo/pd1/x5_div30": {
+     "folds": 14,
+     "median_rho": 0.9932253685600608,
+     "min_rho": 0.9830655565855584
+    },
+    "lowo/pd1/x5_div_budget": {
+     "folds": 14,
+     "median_rho": 0.9889271338049708,
+     "min_rho": 0.952207544624082
+    },
+    "lowo/lcbench/x5_div30": {
+     "folds": 35,
+     "median_rho": 0.990352419796769,
+     "min_rho": 0.9447167045247964
+    },
+    "lowo/lcbench/x5_div_budget": {
+     "folds": 35,
+     "median_rho": 0.9907596277402143,
+     "min_rho": 0.9387401221822186
+    }
+   }
+  }
+ }
+}

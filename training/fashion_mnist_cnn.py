@@ -39,11 +39,15 @@ import time
 
 def log_metric(epoch: int, loss: float, grad_norm: float, lr: float,
                val_loss: float | None = None, val_acc: float | None = None,
-               epoch_seconds: float | None = None) -> None:
+               epoch_seconds: float | None = None, test_loss: float | None = None,
+               test_acc: float | None = None) -> None:
     entry = {"epoch": epoch, "loss": loss, "grad_norm": grad_norm, "lr": lr}
     if val_loss is not None:
         entry["val_loss"] = val_loss
         entry["val_acc"] = val_acc
+    if test_loss is not None:
+        entry["test_loss"] = test_loss
+        entry["test_acc"] = test_acc
     if epoch_seconds is not None:
         entry["epoch_seconds"] = epoch_seconds
     print(json.dumps(entry), flush=True)
@@ -189,6 +193,9 @@ def main():
                          help="Sleep this many milliseconds after every batch. 0 = no "
                               "throttle. Background mode uses a small value to trade some "
                               "throughput for a visibly low, predictable CPU/GPU load.")
+    parser.add_argument("--test-size", type=int, default=0,
+                        help="Extra images from the official test split, disjoint from the "
+                             "validation images, scored every epoch but never used by a controller.")
     parser.add_argument("--val-size", type=int, default=2000,
                          help="Images from the official test split used for per-epoch "
                               "validation loss/accuracy. 0 disables validation.")
@@ -280,6 +287,14 @@ def main():
         dataset = _load_dataset(args.subset_size, args.data_root, args.dataset)
         val_dataset = (_load_val_dataset(args.val_size, args.data_root, args.dataset)
                        if args.val_size > 0 else None)
+        test_dataset = None
+        if args.test_size > 0:
+            # The same fixed ordering as the validation split, so the first
+            # val_size images are exactly the validation set and the next
+            # test_size images are disjoint from it.
+            from torch.utils.data import Subset
+            both = _load_val_dataset(args.val_size + args.test_size, args.data_root, args.dataset)
+            test_dataset = Subset(both, range(args.val_size, len(both)))
     except Exception as exc:
         log_event(
             f"FATAL: could not load real {args.dataset} ({exc.__class__.__name__}: {exc}). "
@@ -291,12 +306,14 @@ def main():
     loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=True,
                          num_workers=args.workers, persistent_workers=args.workers > 0)
     val_loader = DataLoader(val_dataset, batch_size=512) if val_dataset is not None else None
+    test_loader = DataLoader(test_dataset, batch_size=512) if test_dataset is not None else None
 
-    def evaluate():
+    def evaluate(loader=None):
+        loader = loader or val_loader
         model.eval()
         total, correct, loss_sum = 0, 0, 0.0
         with torch.no_grad():
-            for images, labels in val_loader:
+            for images, labels in loader:
                 images, labels = images.to(device), labels.to(device)
                 out = model(images)
                 loss_sum += F.cross_entropy(out, labels, reduction="sum").item()
@@ -356,9 +373,12 @@ def main():
                 time.sleep(args.throttle_ms / 1000)
 
         val_loss, val_acc = evaluate() if val_loader is not None else (None, None)
+        # Same timing as before the test split existed: training + validation.
+        epoch_seconds = time.perf_counter() - epoch_start
+        test_loss, test_acc = evaluate(test_loader) if test_loader is not None else (None, None)
         log_metric(epoch, total_loss / n_batches, total_grad_norm / n_batches, lr,
-                   val_loss=val_loss, val_acc=val_acc,
-                   epoch_seconds=time.perf_counter() - epoch_start)
+                   val_loss=val_loss, val_acc=val_acc, epoch_seconds=epoch_seconds,
+                   test_loss=test_loss, test_acc=test_acc)
 
     log_event("Training complete")
 

@@ -1,36 +1,46 @@
-# Hindsight-supervised symbolic KAN gates for early stopping (anonymous review copy)
+# Early stopping across training budgets with budget-relative patience (anonymous review copy)
 
-This repository contains the code, recorded learning curves, experiment outputs and trained gates for the anonymous TMLR submission *Hindsight-Supervised Symbolic Kolmogorov-Arnold Gates for Auditable Early Stopping of Neural Network Training*. Every number, table and figure in the paper is regenerated from the files here.
+Code, recorded learning curves and archived outputs for the anonymous TMLR submission
+*Early Stopping Across Training Budgets with Budget-Relative Patience*.
+Every table in the paper is computed from the JSON files in `experiments/results/jmlr/`.
 
 ## Contents
 
 | Path | What it holds |
 |------|---------------|
-| `experiments/data/` | The 144 recorded, uncontrolled learning curves (4 workloads x 6 learning rates x 2 batch sizes x 3 seeds, 40 epochs) |
-| `experiments/` | Curve collection, offline evaluation (within-workload and leave-one-workload-out), ablations, further checks, closed-loop experiments, and `paper_assets.py`, which writes the paper's result macros, tables and figures |
-| `experiments/results/` | Archived outputs of every experiment reported in the paper |
-| `kan_gate/` | Feature computation, hindsight labelling, KAN training with symbolic fixing, and the deployed gate checkpoint |
-| `agents/`, `dashboard/`, `training/` | The controller that applies the gate to live training runs, and the training workloads |
+| `experiments/data_public/` | Curve subsets converted from LCBench, NAS-Bench-201 and PD1 (see the paper's data section for sources and licences) |
+| `experiments/data_v2/` | The own v2 recorded curves (MNIST, Fashion-MNIST, CIFAR-10 workloads) |
+| `experiments/jmlr/` | Replay, calibration, gate fitting, bootstrap and Holm analysis (`phase2c.py`), operating points, figures |
+| `experiments/results/jmlr/*.json` | Archived outputs of every run reported in the paper, including per-fold selections and bootstrap intervals |
+| `experiments/results/jmlr/run_*.cmd` | The exact command line of each run (Windows batch; the `python -m ...` line runs on any OS) |
+| `kan_gate/` | Features, hindsight labels, KAN fitting and symbolic extraction |
+| `agents/`, `dashboard/`, `training/` | The earlier live prototype (Section "Earlier live experiment"); not needed for the replay results |
 
-## Reproducing the paper
+## Setup
 
-Install Python 3.10 or newer and the dependencies:
-
-```
-pip install -r training/requirements.txt -r kan_gate/requirements.txt \
-            -r agents/requirements.txt -r dashboard/backend/requirements.txt
-```
-
-Regenerate every result macro, table and figure from the archived outputs (run this first, on a fresh checkout):
+Python 3.12, CPU only. From the repository root:
 
 ```
-python -m experiments.paper_assets --out paper_assets
+pip install -r experiments/jmlr/requirements.txt
 ```
 
-The full command list, including re-collecting curves and re-running the offline and closed-loop experiments, is in the paper's appendix ("Reproduction commands"). All reported experiments ran on a CPU; a GPU is optional. Without an `ANTHROPIC_API_KEY` the supervisor uses its rule-based fallback, which is the configuration reported in the paper; the gate's decisions do not depend on it.
+## Reproducing the tables
 
-Run the tests with `python -m pytest agents/tests kan_gate/tests`.
+All runs use `--workers 3 --seeds 5 --n-bootstrap 5000` and cross-fitting `--crossfit 3` unless stated.
 
-## Interactive dashboard (optional)
+| Paper result | Output file | Command (append `--workers 3 --seeds 5 --n-bootstrap 5000 --crossfit 3`) |
+|---|---|---|
+| Headline comparison, expanded patience grid | `phase2c_cf3_relpat.json` | `python -m experiments.jmlr.phase2c --patience-grid both --output experiments/results/jmlr/phase2c_cf3_relpat.json` |
+| Grid controls: wide absolute | `phase2c_widepat.json` | `... --no-ebm --patience-grid wide` |
+| Grid controls: fraction only | `phase2c_relonly.json` | `... --no-ebm --patience-grid rel` |
+| Prechelt rules | `phase2c_prechelt.json` | `... --no-ebm --patience-grid both --prechelt` |
+| Veto and fixed-delay controls | `phase2c_delay.json` | `... --no-ebm --patience-grid both --veto --delay-control` |
+| Seven-feature gates | `phase2c_extra.json` | `KAN_EXTRA_FEATURES=1 ... --no-ebm --patience-grid both --veto` |
+| WMT exclusion | `phase2c_nowmt_rel.json` | `... --no-ebm --patience-grid both --veto --exclude pd1/translate_wmt__xformer_translate__64` |
+| Five folds | `phase2c_cf5_relpat.json` | `... --no-ebm --crossfit 5 --patience-grid both --veto` (panels lobo/lcbench, pooled, lobo/pd1) |
+| Operating points | `figures/operating_points.md` | `python -m experiments.jmlr.operating_points` |
 
-`./start.sh` (Linux/macOS) or `.\start.ps1` (Windows) creates a virtual environment, installs dependencies and starts a local dashboard at http://localhost:8000 for running live training under the gate and inspecting its formula.
+The exact command for every archived file, including panel lists, is in the matching `run_*.cmd`.
+Each run is resumable: completed panels in the output JSON are skipped on restart.
+Per-fold CPU seconds are stored in each JSON under `panels/<panel>/fold_cpu_seconds`;
+the full headline run takes a few hours on a 3-worker laptop CPU.

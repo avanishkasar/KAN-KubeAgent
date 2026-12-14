@@ -1,0 +1,231 @@
+{
+ "n_fits": 1240,
+ "reference": "4,000 uniform points in [0,1]^4, seed 0",
+ "effect_threshold": 5.0,
+ "by_label": {
+  "hindsight": {
+   "fits": 620,
+   "fully_symbolic": 620,
+   "terms_median": 6.0,
+   "features_used_share": {
+    "loss_plateau_score": 1.0,
+    "lr_decay_benefit": 0.9983870967741936,
+    "gpu_hours_remaining_vs_budget": 1.0,
+    "epochs_since_improvement": 1.0
+   },
+   "effect_direction_counts": {
+    "loss_plateau_score": {
+     "positive": 616,
+     "negative": 0,
+     "negligible": 4
+    },
+    "lr_decay_benefit": {
+     "positive": 351,
+     "negative": 187,
+     "negligible": 82
+    },
+    "gpu_hours_remaining_vs_budget": {
+     "positive": 2,
+     "negative": 586,
+     "negligible": 32
+    },
+    "epochs_since_improvement": {
+     "positive": 594,
+     "negative": 0,
+     "negligible": 26
+    }
+   },
+   "effect_size_p10_p50_p90": {
+    "loss_plateau_score": [
+     40.08713601708521,
+     59.99269427082578,
+     81.23103339402844
+    ],
+    "lr_decay_benefit": [
+     -12.591560628271314,
+     7.947178329181895,
+     18.299035578333324
+    ],
+    "gpu_hours_remaining_vs_budget": [
+     -53.23756096702969,
+     -28.69238812203823,
+     -8.567837495993714
+    ],
+    "epochs_since_improvement": [
+     9.578527075772387,
+     22.60284607270768,
+     57.509422409424005
+    ]
+   },
+   "seed_spearman_p10_p50_p90": [
+    0.8601671714895169,
+    0.9588427770178454,
+    0.9893371898152732
+   ],
+   "fold_spearman_p10_p50_p90": [
+    0.9741795174826454,
+    0.990083453018525,
+    0.9964148613217132
+   ],
+   "cross_panel_spearman_p10_p50_p90": [
+    0.4904690005054282,
+    0.9184144661831909,
+    0.9803228083285744
+   ],
+   "per_panel": {
+    "pooled/x5_div30": {
+     "folds": 5,
+     "median_rho": 0.9858394124068999,
+     "min_rho": 0.9609643338241096
+    },
+    "pooled/x5_div_budget": {
+     "folds": 5,
+     "median_rho": 0.9893239994222829,
+     "min_rho": 0.975570546700904
+    },
+    "lowo/own_v2/x5_div30": {
+     "folds": 4,
+     "median_rho": 0.9841799052628328,
+     "min_rho": 0.9729886522294018
+    },
+    "lowo/own_v2/x5_div_budget": {
+     "folds": 4,
+     "median_rho": 0.9391590302217188,
+     "min_rho": 0.8764603358258697
+    },
+    "lowo/pd1/x5_div30": {
+     "folds": 14,
+     "median_rho": 0.993687933548086,
+     "min_rho": 0.9038131981422831
+    },
+    "lowo/pd1/x5_div_budget": {
+     "folds": 14,
+     "median_rho": 0.9804879892931365,
+     "min_rho": 0.8461249181273388
+    },
+    "lowo/lcbench/x5_div30": {
+     "folds": 35,
+     "median_rho": 0.9915835004647577,
+     "min_rho": 0.9540308343532954
+    },
+    "lowo/lcbench/x5_div_budget": {
+     "folds": 35,
+     "median_rho": 0.988815174892787,
+     "min_rho": 0.950227779548579
+    }
+   }
+  },
+  "rule": {
+   "fits": 620,
+   "fully_symbolic": 620,
+   "terms_median": 7.0,
+   "features_used_share": {
+    "loss_plateau_score": 1.0,
+    "lr_decay_benefit": 0.9951612903225806,
+    "gpu_hours_remaining_vs_budget": 1.0,
+    "epochs_since_improvement": 0.85
+   },
+   "effect_direction_counts": {
+    "loss_plateau_score": {
+     "positive": 611,
+     "negative": 4,
+     "negligible": 5
+    },
+    "lr_decay_benefit": {
+     "positive": 523,
+     "negative": 2,
+     "negligible": 95
+    },
+    "gpu_hours_remaining_vs_budget": {
+     "positive": 3,
+     "negative": 615,
+     "negligible": 2
+    },
+    "epochs_since_improvement": {
+     "positive": 268,
+     "negative": 7,
+     "negligible": 345
+    }
+   },
+   "effect_size_p10_p50_p90": {
+    "loss_plateau_score": [
+     38.36606957241699,
+     57.193248363182846,
+     66.65043045824868
+    ],
+    "lr_decay_benefit": [
+     3.202888483320311,
+     11.491009529561094,
+     18.77754982471623
+    ],
+    "gpu_hours_remaining_vs_budget": [
+     -62.91510640742324,
+     -44.54408273218582,
+     -28.181237461665983
+    ],
+    "epochs_since_improvement": [
+     0.0,
+     3.806515839470908,
+     16.301326354050484
+    ]
+   },
+   "seed_spearman_p10_p50_p90": [
+    0.6954856619911322,
+    0.9253016370891816,
+    0.984034156986238
+   ],
+   "fold_spearman_p10_p50_p90": [
+    0.9292618450011165,
+    0.9796339428492744,
+    0.9929099511622246
+   ],
+   "cross_panel_spearman_p10_p50_p90": [
+    0.9198673795357954,
+    0.9691795315419741,
+    0.9901112203788462
+   ],
+   "per_panel": {
+    "pooled/x5_div30": {
+     "folds": 5,
+     "median_rho": 0.9896337239836606,
+     "min_rho": 0.968838320907844
+    },
+    "pooled/x5_div_budget": {
+     "folds": 5,
+     "median_rho": 0.9821183246878152,
+     "min_rho": 0.9693901320373675
+    },
+    "lowo/own_v2/x5_div30": {
+     "folds": 4,
+     "median_rho": 0.9779909579788014,
+     "min_rho": 0.9534527732664702
+    },
+    "lowo/own_v2/x5_div_budget": {
+     "folds": 4,
+     "median_rho": 0.9496434937007301,
+     "min_rho": 0.9044942428426875
+    },
+    "lowo/pd1/x5_div30": {
+     "folds": 14,
+     "median_rho": 0.9841791978832335,
+     "min_rho": 0.9551540123587317
+    },
+    "lowo/pd1/x5_div_budget": {
+     "folds": 14,
+     "median_rho": 0.9644608499215127,
+     "min_rho": 0.8604366527047611
+    },
+    "lowo/lcbench/x5_div30": {
+     "folds": 35,
+     "median_rho": 0.9796346051596863,
+     "min_rho": 0.8339550187056324
+    },
+    "lowo/lcbench/x5_div_budget": {
+     "folds": 35,
+     "median_rho": 0.9800614382523977,
+     "min_rho": 0.7779022904526023
+    }
+   }
+  }
+ }
+}

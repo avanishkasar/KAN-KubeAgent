@@ -1,0 +1,2511 @@
+{
+  "config": {
+    "method": "LC-PFN (probability of improvement)",
+    "scores": "lcpfn_scores.json",
+    "x5": "not used",
+    "selection_rule": "as phase2c",
+    "bootstrap": "5000 draws"
+  },
+  "panels": {
+    "lowo/own_v2": {
+      "status": "complete",
+      "target_curves": 144,
+      "comparison": {
+        "val_regret_pct": {
+          "curves": 144,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | val_regret_pct | full": {
+              "area": 32.268259397457165,
+              "area_ci95": [
+                22.92961624170812,
+                42.63178249378109
+              ]
+            },
+            "Patience x min_delta | val_regret_pct | least_risk": {
+              "area": 34.50110558319514,
+              "area_ci95": [
+                25.183531129076837,
+                43.739987130320614
+              ]
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | full": {
+              "area": 17.43366500829187,
+              "area_ci95": [
+                4.860078945550027,
+                32.634401775842974
+              ],
+              "minus_patience": {
+                "difference": -14.834594389165293,
+                "ci95": [
+                  -26.571083385157543,
+                  -2.668020574212262
+                ],
+                "p": 0.007198560287942412,
+                "p_holm_within_family": 0.007198560287942412,
+                "p_holm_all_risks": 0.021595680863827234
+              }
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | least_risk": {
+              "area": 17.43366500829187,
+              "area_ci95": [
+                4.860078945550027,
+                32.634401775842974
+              ],
+              "minus_patience": {
+                "difference": -17.06744057490327,
+                "ci95": [
+                  -27.96506832158651,
+                  -5.508494852128271
+                ],
+                "p": 0.0005998800239952009,
+                "p_holm_within_family": 0.0005998800239952009
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 34.84426824212272,
+              "area_ci95": [
+                25.65603622512438,
+                44.33355574557766
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 19.400221116639027,
+              "area_ci95": [
+                7.272383741017137,
+                33.580716210613595
+              ],
+              "minus_patience": {
+                "difference": -15.444047125483696,
+                "ci95": [
+                  -25.792729063018243,
+                  -5.143665353786626
+                ],
+                "p": 0.0011997600479904018,
+                "p_holm_within_family": 0.0011997600479904018
+              }
+            }
+          }
+        },
+        "premature_rate_pct": {
+          "curves": 144,
+          "cap_range": [
+            0,
+            5.0
+          ],
+          "policies": {
+            "Patience x min_delta | premature_rate_pct | full": {
+              "area": 19.478043808734107,
+              "area_ci95": [
+                0.0,
+                38.444841763405186
+              ]
+            },
+            "Patience x min_delta | premature_rate_pct | least_risk": {
+              "area": 19.478043808734107,
+              "area_ci95": [
+                0.0,
+                38.444841763405186
+              ]
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | full": {
+              "area": 16.656820066334994,
+              "area_ci95": [
+                6.3874896351575465,
+                29.167189227473735
+              ],
+              "minus_patience": {
+                "difference": -2.8212237423991127,
+                "ci95": [
+                  -22.277015529988944,
+                  20.128277881426197
+                ],
+                "p": 0.8176364727054589,
+                "p_holm_within_family": 0.8176364727054589,
+                "p_holm_all_risks": 0.8176364727054589
+              }
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | least_risk": {
+              "area": 16.656820066334994,
+              "area_ci95": [
+                6.3874896351575465,
+                29.167189227473735
+              ],
+              "minus_patience": {
+                "difference": -2.8212237423991127,
+                "ci95": [
+                  -22.277015529988944,
+                  20.128277881426197
+                ],
+                "p": 0.8176364727054589,
+                "p_holm_within_family": 0.8176364727054589
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 31.9992053620785,
+              "area_ci95": [
+                23.273178378938642,
+                41.48341409273079
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 19.802722498618024,
+              "area_ci95": [
+                10.149059390547265,
+                31.228885952183514
+              ],
+              "minus_patience": {
+                "difference": -12.196482863460474,
+                "ci95": [
+                  -21.74793350953565,
+                  -4.645690816749587
+                ],
+                "p": 0.00639872025594881,
+                "p_holm_within_family": 0.00639872025594881
+              }
+            }
+          }
+        },
+        "test_accuracy_drop_pp": {
+          "curves": 144,
+          "cap_range": [
+            0,
+            0.5
+          ],
+          "policies": {
+            "Patience x min_delta | test_accuracy_drop_pp | full": {
+              "area": 36.28230375898286,
+              "area_ci95": [
+                27.184163816334987,
+                45.693613097705914
+              ]
+            },
+            "Patience x min_delta | test_accuracy_drop_pp | least_risk": {
+              "area": 36.28230375898286,
+              "area_ci95": [
+                27.184163816334987,
+                45.693613097705914
+              ]
+            },
+            "LC-PFN (probability of improvement) | test_accuracy_drop_pp | full": {
+              "area": 19.17063985627418,
+              "area_ci95": [
+                6.142594320066335,
+                36.35072035655058
+              ],
+              "minus_patience": {
+                "difference": -17.11166390270868,
+                "ci95": [
+                  -27.683280645384194,
+                  -4.127176616915431
+                ],
+                "p": 0.0005998800239952009,
+                "p_holm_within_family": 0.0005998800239952009,
+                "p_holm_all_risks": 0.0023995200959808036
+              }
+            },
+            "LC-PFN (probability of improvement) | test_accuracy_drop_pp | least_risk": {
+              "area": 19.17063985627418,
+              "area_ci95": [
+                6.142594320066335,
+                36.35072035655058
+              ],
+              "minus_patience": {
+                "difference": -17.11166390270868,
+                "ci95": [
+                  -27.683280645384194,
+                  -4.127176616915431
+                ],
+                "p": 0.0005998800239952009,
+                "p_holm_within_family": 0.0005998800239952009
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 36.84632393587618,
+              "area_ci95": [
+                27.955081364013267,
+                46.96169111042011
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 22.365948037589828,
+              "area_ci95": [
+                8.93147975400774,
+                40.78182870370371
+              ],
+              "minus_patience": {
+                "difference": -14.48037589828635,
+                "ci95": [
+                  -25.34596548507462,
+                  -2.3646805037313414
+                ],
+                "p": 0.004599080183963208,
+                "p_holm_within_family": 0.004599080183963208
+              }
+            }
+          }
+        },
+        "capped_val_regret_pct": {
+          "curves": 144,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | capped_val_regret_pct | full": {
+              "area": 32.414403676064126,
+              "area_ci95": [
+                23.045782372857932,
+                42.73492995093973
+              ]
+            },
+            "Patience x min_delta | capped_val_regret_pct | least_risk": {
+              "area": 34.6472498618021,
+              "area_ci95": [
+                25.413159894969596,
+                43.896096773079044
+              ]
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | full": {
+              "area": 23.192198728579328,
+              "area_ci95": [
+                13.569850400773907,
+                33.67928586235487
+              ],
+              "minus_patience": {
+                "difference": -9.222204947484798,
+                "ci95": [
+                  -20.19825784273079,
+                  -1.4360877902155893
+                ],
+                "p": 0.055188962207558485,
+                "p_holm_within_family": 0.055188962207558485,
+                "p_holm_all_risks": 0.11037792441511697
+              }
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | least_risk": {
+              "area": 23.192198728579328,
+              "area_ci95": [
+                13.569850400773907,
+                33.67928586235487
+              ],
+              "minus_patience": {
+                "difference": -11.455051133222774,
+                "ci95": [
+                  -20.576514130735216,
+                  -5.199596634881151
+                ],
+                "p": 0.008398320335932814,
+                "p_holm_within_family": 0.008398320335932814
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 35.03144002211166,
+              "area_ci95": [
+                25.80083523355446,
+                44.55749680417357
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 23.777294085129906,
+              "area_ci95": [
+                14.487009397457161,
+                34.812538868159194
+              ],
+              "minus_patience": {
+                "difference": -11.254145936981754,
+                "ci95": [
+                  -19.178756823521276,
+                  -4.83275031094527
+                ],
+                "p": 0.003999200159968006,
+                "p_holm_within_family": 0.003999200159968006
+              }
+            }
+          }
+        }
+      }
+    },
+    "lobo/own_v2": {
+      "status": "complete",
+      "target_curves": 144,
+      "comparison": {
+        "val_regret_pct": {
+          "curves": 144,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | val_regret_pct | full": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "Patience x min_delta | val_regret_pct | least_risk": {
+              "area": 11.746821448313984,
+              "area_ci95": [
+                7.652708678828082,
+                16.25582374585406
+              ]
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | full": {
+              "area": 3.576388888888889,
+              "area_ci95": [
+                0.6597222222222222,
+                7.986979166666654
+              ],
+              "minus_patience": {
+                "difference": 3.576388888888889,
+                "ci95": [
+                  0.6597222222222222,
+                  7.986979166666654
+                ],
+                "p": 0.04779044191161767,
+                "p_holm_within_family": 0.04779044191161767,
+                "p_holm_all_risks": 0.143371325734853
+              }
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | least_risk": {
+              "area": 3.576388888888889,
+              "area_ci95": [
+                0.6597222222222222,
+                7.986979166666654
+              ],
+              "minus_patience": {
+                "difference": -8.170432559425095,
+                "ci95": [
+                  -11.99987043946932,
+                  -4.1662326388888955
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 34.84426824212272,
+              "area_ci95": [
+                25.65603622512438,
+                44.33355574557766
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 19.38899253731343,
+              "area_ci95": [
+                7.272383741017137,
+                33.560336339137635
+              ],
+              "minus_patience": {
+                "difference": -15.455275704809292,
+                "ci95": [
+                  -25.823298870232172,
+                  -5.153265789110009
+                ],
+                "p": 0.0011997600479904018,
+                "p_holm_within_family": 0.0011997600479904018
+              }
+            }
+          }
+        },
+        "premature_rate_pct": {
+          "curves": 144,
+          "cap_range": [
+            0,
+            5.0
+          ],
+          "policies": {
+            "Patience x min_delta | premature_rate_pct | full": {
+              "area": 13.663194444444445,
+              "area_ci95": [
+                8.992621527777779,
+                18.36848958333333
+              ]
+            },
+            "Patience x min_delta | premature_rate_pct | least_risk": {
+              "area": 13.663194444444445,
+              "area_ci95": [
+                8.992621527777779,
+                18.36848958333333
+              ]
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | full": {
+              "area": 8.78472222222222,
+              "area_ci95": [
+                2.673611111111111,
+                16.52777777777778
+              ],
+              "minus_patience": {
+                "difference": -4.878472222222225,
+                "ci95": [
+                  -10.295572916666664,
+                  0.9552951388888821
+                ],
+                "p": 0.08818236352729454,
+                "p_holm_within_family": 0.08818236352729454,
+                "p_holm_all_risks": 0.17636472705458908
+              }
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | least_risk": {
+              "area": 8.78472222222222,
+              "area_ci95": [
+                2.673611111111111,
+                16.52777777777778
+              ],
+              "minus_patience": {
+                "difference": -4.878472222222225,
+                "ci95": [
+                  -10.295572916666664,
+                  0.9552951388888821
+                ],
+                "p": 0.08818236352729454,
+                "p_holm_within_family": 0.08818236352729454
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 31.9992053620785,
+              "area_ci95": [
+                23.273178378938642,
+                41.48341409273079
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 19.74208817025981,
+              "area_ci95": [
+                10.149059390547265,
+                31.16557403952458
+              ],
+              "minus_patience": {
+                "difference": -12.25711719181869,
+                "ci95": [
+                  -21.775849485212824,
+                  -4.645690816749587
+                ],
+                "p": 0.0057988402319536095,
+                "p_holm_within_family": 0.0057988402319536095
+              }
+            }
+          }
+        },
+        "test_accuracy_drop_pp": {
+          "curves": 144,
+          "cap_range": [
+            0,
+            0.5
+          ],
+          "policies": {
+            "Patience x min_delta | test_accuracy_drop_pp | full": {
+              "area": 34.62375621890547,
+              "area_ci95": [
+                25.541213204809285,
+                43.35861059286898
+              ]
+            },
+            "Patience x min_delta | test_accuracy_drop_pp | least_risk": {
+              "area": 34.62375621890547,
+              "area_ci95": [
+                25.541213204809285,
+                43.35861059286898
+              ]
+            },
+            "LC-PFN (probability of improvement) | test_accuracy_drop_pp | full": {
+              "area": 22.331225815367606,
+              "area_ci95": [
+                8.921153779712549,
+                37.35110471945826
+              ],
+              "minus_patience": {
+                "difference": -12.292530403537864,
+                "ci95": [
+                  -23.44881279367054,
+                  -1.1348919465174232
+                ],
+                "p": 0.028394321135772844,
+                "p_holm_within_family": 0.028394321135772844,
+                "p_holm_all_risks": 0.11357728454309138
+              }
+            },
+            "LC-PFN (probability of improvement) | test_accuracy_drop_pp | least_risk": {
+              "area": 22.331225815367606,
+              "area_ci95": [
+                8.921153779712549,
+                37.35110471945826
+              ],
+              "minus_patience": {
+                "difference": -12.292530403537864,
+                "ci95": [
+                  -23.44881279367054,
+                  -1.1348919465174232
+                ],
+                "p": 0.028394321135772844,
+                "p_holm_within_family": 0.028394321135772844
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 36.84632393587618,
+              "area_ci95": [
+                27.955081364013267,
+                46.96169111042011
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 22.3450456053068,
+              "area_ci95": [
+                8.931479754007738,
+                40.74403589690436
+              ],
+              "minus_patience": {
+                "difference": -14.501278330569377,
+                "ci95": [
+                  -25.348155058043112,
+                  -2.4149391929242716
+                ],
+                "p": 0.004599080183963208,
+                "p_holm_within_family": 0.004599080183963208
+              }
+            }
+          }
+        },
+        "capped_val_regret_pct": {
+          "curves": 144,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | capped_val_regret_pct | full": {
+              "area": 26.247581536760645,
+              "area_ci95": [
+                18.478218715450527,
+                33.867822346600335
+              ]
+            },
+            "Patience x min_delta | capped_val_regret_pct | least_risk": {
+              "area": 26.247581536760645,
+              "area_ci95": [
+                18.478218715450527,
+                33.867822346600335
+              ]
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | full": {
+              "area": 19.410067716970705,
+              "area_ci95": [
+                9.666580292979546,
+                30.786782234660027
+              ],
+              "minus_patience": {
+                "difference": -6.83751381978994,
+                "ci95": [
+                  -15.73910180002763,
+                  1.0065168946931977
+                ],
+                "p": 0.1219756048790242,
+                "p_holm_within_family": 0.1219756048790242,
+                "p_holm_all_risks": 0.17636472705458908
+              }
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | least_risk": {
+              "area": 19.410067716970705,
+              "area_ci95": [
+                9.666580292979546,
+                30.786782234660027
+              ],
+              "minus_patience": {
+                "difference": -6.83751381978994,
+                "ci95": [
+                  -15.73910180002763,
+                  1.0065168946931977
+                ],
+                "p": 0.1219756048790242,
+                "p_holm_within_family": 0.1219756048790242
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 35.03144002211166,
+              "area_ci95": [
+                25.80083523355446,
+                44.55749680417357
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 23.768311221669432,
+              "area_ci95": [
+                14.481015063571032,
+                34.75427549751244
+              ],
+              "minus_patience": {
+                "difference": -11.263128800442228,
+                "ci95": [
+                  -19.16049310737977,
+                  -4.844039351851852
+                ],
+                "p": 0.003999200159968006,
+                "p_holm_within_family": 0.003999200159968006
+              }
+            }
+          }
+        }
+      }
+    },
+    "lobo/lcbench": {
+      "status": "complete",
+      "target_curves": 3500,
+      "comparison": {
+        "val_regret_pct": {
+          "curves": 3500,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | val_regret_pct | full": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "Patience x min_delta | val_regret_pct | least_risk": {
+              "area": 11.897847903340441,
+              "area_ci95": [
+                8.673846268656716,
+                15.193473702913995
+              ]
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | full": {
+              "area": 3.5109424307036248,
+              "area_ci95": [
+                2.3369229566453447,
+                4.925785216773275
+              ],
+              "minus_patience": {
+                "difference": 3.5109424307036248,
+                "ci95": [
+                  2.3369229566453447,
+                  4.925785216773275
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003,
+                "p_holm_all_risks": 0.0007998400319936012
+              }
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | least_risk": {
+              "area": 3.5109424307036248,
+              "area_ci95": [
+                2.3369229566453447,
+                4.925785216773275
+              ],
+              "minus_patience": {
+                "difference": -8.386905472636816,
+                "ci95": [
+                  -11.730091115849325,
+                  -5.14095721393035
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 39.1193802416489,
+              "area_ci95": [
+                29.453228642501777,
+                51.496887633262254
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 8.442314143567875,
+              "area_ci95": [
+                4.648455010660981,
+                14.844911158493243
+              ],
+              "minus_patience": {
+                "difference": -30.67706609808102,
+                "ci95": [
+                  -39.51109559346126,
+                  -21.66404925373134
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003
+              }
+            }
+          }
+        },
+        "premature_rate_pct": {
+          "curves": 3500,
+          "cap_range": [
+            0,
+            5.0
+          ],
+          "policies": {
+            "Patience x min_delta | premature_rate_pct | full": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "Patience x min_delta | premature_rate_pct | least_risk": {
+              "area": 12.024420753375978,
+              "area_ci95": [
+                9.19579381663113,
+                15.109598152096655
+              ]
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | full": {
+              "area": 6.195013503909026,
+              "area_ci95": [
+                4.4811781094527365,
+                8.815697370291396
+              ],
+              "minus_patience": {
+                "difference": 6.195013503909026,
+                "ci95": [
+                  4.4811781094527365,
+                  8.815697370291396
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003,
+                "p_holm_all_risks": 0.0007998400319936012
+              }
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | least_risk": {
+              "area": 6.195013503909026,
+              "area_ci95": [
+                4.4811781094527365,
+                8.815697370291396
+              ],
+              "minus_patience": {
+                "difference": -5.829407249466952,
+                "ci95": [
+                  -8.325084150675197,
+                  -3.076230987917558
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 39.94879317697228,
+              "area_ci95": [
+                32.17520369580669,
+                49.72307555081735
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 6.2213958777540865,
+              "area_ci95": [
+                4.51161606254442,
+                9.130780525941718
+              ],
+              "minus_patience": {
+                "difference": -33.7273972992182,
+                "ci95": [
+                  -42.09662651030562,
+                  -26.541681307746977
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003
+              }
+            }
+          }
+        },
+        "test_accuracy_drop_pp": {
+          "curves": 3500,
+          "cap_range": [
+            0,
+            0.5
+          ],
+          "policies": {
+            "Patience x min_delta | test_accuracy_drop_pp | full": {
+              "area": 32.14365884861407,
+              "area_ci95": [
+                27.068691684434967,
+                37.9934408670931
+              ]
+            },
+            "Patience x min_delta | test_accuracy_drop_pp | least_risk": {
+              "area": 32.52337739872068,
+              "area_ci95": [
+                27.338760838663823,
+                38.37272437810946
+              ]
+            },
+            "LC-PFN (probability of improvement) | test_accuracy_drop_pp | full": {
+              "area": 21.83534328358209,
+              "area_ci95": [
+                16.560305330490404,
+                27.035385216773268
+              ],
+              "minus_patience": {
+                "difference": -10.308315565031982,
+                "ci95": [
+                  -16.25916766169154,
+                  -4.869770504619758
+                ],
+                "p": 0.0005998800239952009,
+                "p_holm_within_family": 0.0005998800239952009,
+                "p_holm_all_risks": 0.0007998400319936012
+              }
+            },
+            "LC-PFN (probability of improvement) | test_accuracy_drop_pp | least_risk": {
+              "area": 21.83534328358209,
+              "area_ci95": [
+                16.560305330490404,
+                27.035385216773268
+              ],
+              "minus_patience": {
+                "difference": -10.688034115138592,
+                "ci95": [
+                  -16.729676759061835,
+                  -5.339548400852887
+                ],
+                "p": 0.0005998800239952009,
+                "p_holm_within_family": 0.0005998800239952009
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 36.2752579957356,
+              "area_ci95": [
+                30.556033120113717,
+                43.37275060412224
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 23.704790334044066,
+              "area_ci95": [
+                17.06846680881308,
+                32.87303041933191
+              ],
+              "minus_patience": {
+                "difference": -12.570467661691534,
+                "ci95": [
+                  -19.59414427860697,
+                  -5.5288945984363895
+                ],
+                "p": 0.0003999200159968006,
+                "p_holm_within_family": 0.0003999200159968006
+              }
+            }
+          }
+        },
+        "capped_val_regret_pct": {
+          "curves": 3500,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | capped_val_regret_pct | full": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "Patience x min_delta | capped_val_regret_pct | least_risk": {
+              "area": 12.467425728500356,
+              "area_ci95": [
+                9.593606538734898,
+                15.486189765458413
+              ]
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | full": {
+              "area": 14.940326936744844,
+              "area_ci95": [
+                12.135284150675195,
+                17.696440369580664
+              ],
+              "minus_patience": {
+                "difference": 14.940326936744844,
+                "ci95": [
+                  12.135284150675195,
+                  17.696440369580664
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003,
+                "p_holm_all_risks": 0.0007998400319936012
+              }
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | least_risk": {
+              "area": 14.940326936744844,
+              "area_ci95": [
+                12.135284150675195,
+                17.696440369580664
+              ],
+              "minus_patience": {
+                "difference": 2.4729012082444886,
+                "ci95": [
+                  -0.23801442786069635,
+                  4.893993603411513
+                ],
+                "p": 0.05898820235952809,
+                "p_holm_within_family": 0.05898820235952809
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 47.13134328358209,
+              "area_ci95": [
+                40.10010483297797,
+                55.007158706467656
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 15.734459132906894,
+              "area_ci95": [
+                12.43360554371002,
+                21.30351016346836
+              ],
+              "minus_patience": {
+                "difference": -31.3968841506752,
+                "ci95": [
+                  -36.06484399431415,
+                  -26.390590973702928
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003
+              }
+            }
+          }
+        }
+      }
+    },
+    "lobo/nb201": {
+      "status": "complete",
+      "target_curves": 200,
+      "comparison": {
+        "val_regret_pct": {
+          "curves": 200,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | val_regret_pct | full": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "Patience x min_delta | val_regret_pct | least_risk": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | full": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ],
+              "minus_patience": {
+                "difference": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "p": 1.0,
+                "p_holm_within_family": 1.0,
+                "p_holm_all_risks": 1.0
+              }
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | least_risk": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ],
+              "minus_patience": {
+                "difference": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "p": 1.0,
+                "p_holm_within_family": 1.0
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ],
+              "minus_patience": {
+                "difference": 0.0,
+                "ci95": [
+                  0.0,
+                  0.0
+                ],
+                "p": 1.0,
+                "p_holm_within_family": 1.0
+              }
+            }
+          }
+        },
+        "premature_rate_pct": {
+          "curves": 200,
+          "cap_range": [
+            0,
+            5.0
+          ],
+          "policies": {
+            "Patience x min_delta | premature_rate_pct | full": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "Patience x min_delta | premature_rate_pct | least_risk": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | full": {
+              "area": 0.34472636815920393,
+              "area_ci95": [
+                0.0,
+                0.9979633084577106
+              ],
+              "minus_patience": {
+                "difference": 0.34472636815920393,
+                "ci95": [
+                  0.0,
+                  0.9979633084577106
+                ],
+                "p": 0.28574285142971406,
+                "p_holm_within_family": 0.28574285142971406,
+                "p_holm_all_risks": 0.5714857028594281
+              }
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | least_risk": {
+              "area": 0.34472636815920393,
+              "area_ci95": [
+                0.0,
+                0.9979633084577106
+              ],
+              "minus_patience": {
+                "difference": 0.34472636815920393,
+                "ci95": [
+                  0.0,
+                  0.9979633084577106
+                ],
+                "p": 0.28574285142971406,
+                "p_holm_within_family": 0.28574285142971406
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 0.34472636815920393,
+              "area_ci95": [
+                0.0,
+                1.0542487562189053
+              ],
+              "minus_patience": {
+                "difference": 0.34472636815920393,
+                "ci95": [
+                  0.0,
+                  1.0542487562189053
+                ],
+                "p": 0.33893221355728853,
+                "p_holm_within_family": 0.33893221355728853
+              }
+            }
+          }
+        },
+        "test_accuracy_drop_pp": {
+          "unavailable": "No target curves with evaluable risk"
+        },
+        "capped_val_regret_pct": {
+          "curves": 200,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | capped_val_regret_pct | full": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "Patience x min_delta | capped_val_regret_pct | least_risk": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | full": {
+              "area": 2.1099751243781095,
+              "area_ci95": [
+                0.8937555970149252,
+                2.7313476368159204
+              ],
+              "minus_patience": {
+                "difference": 2.1099751243781095,
+                "ci95": [
+                  0.8937555970149252,
+                  2.7313476368159204
+                ],
+                "p": 0.0003999200159968006,
+                "p_holm_within_family": 0.0003999200159968006,
+                "p_holm_all_risks": 0.0011997600479904018
+              }
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | least_risk": {
+              "area": 2.1099751243781095,
+              "area_ci95": [
+                0.8937555970149252,
+                2.7313476368159204
+              ],
+              "minus_patience": {
+                "difference": 2.1099751243781095,
+                "ci95": [
+                  0.8937555970149252,
+                  2.7313476368159204
+                ],
+                "p": 0.0003999200159968006,
+                "p_holm_within_family": 0.0003999200159968006
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 2.3749004975124377,
+              "area_ci95": [
+                1.0685174129353232,
+                2.836875621890547
+              ],
+              "minus_patience": {
+                "difference": 2.3749004975124377,
+                "ci95": [
+                  1.0685174129353232,
+                  2.836875621890547
+                ],
+                "p": 0.0003999200159968006,
+                "p_holm_within_family": 0.0003999200159968006
+              }
+            }
+          }
+        }
+      }
+    },
+    "lobo/pd1": {
+      "status": "complete",
+      "target_curves": 1398,
+      "comparison": {
+        "val_regret_pct": {
+          "curves": 1398,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | val_regret_pct | full": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "Patience x min_delta | val_regret_pct | least_risk": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                14.560656360091446
+              ]
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | full": {
+              "area": 0.666555978010858,
+              "area_ci95": [
+                0.10722390645125789,
+                3.604863185325283
+              ],
+              "minus_patience": {
+                "difference": 0.666555978010858,
+                "ci95": [
+                  0.10722390645125789,
+                  3.604863185325283
+                ],
+                "p": 0.27994401119776047,
+                "p_holm_within_family": 0.27994401119776047,
+                "p_holm_all_risks": 0.5598880223955209
+              }
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | least_risk": {
+              "area": 0.666555978010858,
+              "area_ci95": [
+                0.10722390645125789,
+                3.604863185325283
+              ],
+              "minus_patience": {
+                "difference": 0.666555978010858,
+                "ci95": [
+                  -13.40974132912931,
+                  2.5987746905851234
+                ],
+                "p": 0.4485102979404119,
+                "p_holm_within_family": 0.4485102979404119
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                26.640890688676265
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 0.6665559780108579,
+              "area_ci95": [
+                0.10722390645125789,
+                5.3897895747102815
+              ],
+              "minus_patience": {
+                "difference": 0.6665559780108579,
+                "ci95": [
+                  -23.94448941180985,
+                  2.8925254431579925
+                ],
+                "p": 0.45290941811637675,
+                "p_holm_within_family": 0.45290941811637675
+              }
+            }
+          }
+        },
+        "premature_rate_pct": {
+          "curves": 1398,
+          "cap_range": [
+            0,
+            5.0
+          ],
+          "policies": {
+            "Patience x min_delta | premature_rate_pct | full": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "Patience x min_delta | premature_rate_pct | least_risk": {
+              "area": 8.454209429844859,
+              "area_ci95": [
+                0.0,
+                14.496067367342084
+              ]
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | full": {
+              "area": 2.971909360514354,
+              "area_ci95": [
+                0.9048928825058409,
+                6.081424688268059
+              ],
+              "minus_patience": {
+                "difference": 2.971909360514354,
+                "ci95": [
+                  0.9048928825058409,
+                  6.081424688268059
+                ],
+                "p": 0.029994001199760048,
+                "p_holm_within_family": 0.029994001199760048,
+                "p_holm_all_risks": 0.08998200359928014
+              }
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | least_risk": {
+              "area": 2.971909360514354,
+              "area_ci95": [
+                0.9048928825058409,
+                6.081424688268059
+              ],
+              "minus_patience": {
+                "difference": -5.482300069330504,
+                "ci95": [
+                  -10.606682479928876,
+                  1.8534940135483158
+                ],
+                "p": 0.10037992401519696,
+                "p_holm_within_family": 0.10037992401519696
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 11.287507890441312,
+              "area_ci95": [
+                0.0,
+                27.3916587361521
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 3.8392912750733657,
+              "area_ci95": [
+                1.0721818386061974,
+                9.664520896378813
+              ],
+              "minus_patience": {
+                "difference": -7.448216615367945,
+                "ci95": [
+                  -20.26586844435973,
+                  2.051747726104594
+                ],
+                "p": 0.22575484903019397,
+                "p_holm_within_family": 0.22575484903019397
+              }
+            }
+          }
+        },
+        "test_accuracy_drop_pp": {
+          "curves": 800,
+          "cap_range": [
+            0,
+            0.5
+          ],
+          "policies": {
+            "Patience x min_delta | test_accuracy_drop_pp | full": {
+              "area": 34.71485772485307,
+              "area_ci95": [
+                19.729812381489896,
+                53.78832291194549
+              ]
+            },
+            "Patience x min_delta | test_accuracy_drop_pp | least_risk": {
+              "area": 34.71485772485307,
+              "area_ci95": [
+                19.729812381489896,
+                53.78832291194549
+              ]
+            },
+            "LC-PFN (probability of improvement) | test_accuracy_drop_pp | full": {
+              "area": 10.554753825512751,
+              "area_ci95": [
+                0.8791292980573804,
+                36.318687952553155
+              ],
+              "minus_patience": {
+                "difference": -24.160103899340317,
+                "ci95": [
+                  -40.67514971739095,
+                  -6.1669341621330025
+                ],
+                "p": 0.0033993201359728054,
+                "p_holm_within_family": 0.0033993201359728054,
+                "p_holm_all_risks": 0.013597280543891222
+              }
+            },
+            "LC-PFN (probability of improvement) | test_accuracy_drop_pp | least_risk": {
+              "area": 10.554753825512751,
+              "area_ci95": [
+                0.8791292980573804,
+                36.318687952553155
+              ],
+              "minus_patience": {
+                "difference": -24.160103899340317,
+                "ci95": [
+                  -40.67514971739095,
+                  -6.1669341621330025
+                ],
+                "p": 0.0033993201359728054,
+                "p_holm_within_family": 0.0033993201359728054
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 36.45792023916702,
+              "area_ci95": [
+                23.966393436020798,
+                58.23047783680337
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 11.18769949593482,
+              "area_ci95": [
+                1.3636863925400418,
+                40.30352764710895
+              ],
+              "minus_patience": {
+                "difference": -25.270220743232194,
+                "ci95": [
+                  -42.470847261306346,
+                  -10.31208901281571
+                ],
+                "p": 0.0021995600879824036,
+                "p_holm_within_family": 0.0021995600879824036
+              }
+            }
+          }
+        },
+        "capped_val_regret_pct": {
+          "curves": 1398,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | capped_val_regret_pct | full": {
+              "area": 9.795425732776652,
+              "area_ci95": [
+                0.0,
+                32.40528272465457
+              ]
+            },
+            "Patience x min_delta | capped_val_regret_pct | least_risk": {
+              "area": 16.136082805160296,
+              "area_ci95": [
+                9.189299251967501,
+                32.988969516963195
+              ]
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | full": {
+              "area": 9.35194329624482,
+              "area_ci95": [
+                4.241518595726942,
+                15.518036855958394
+              ],
+              "minus_patience": {
+                "difference": -0.4434824365318324,
+                "ci95": [
+                  -20.156105394193197,
+                  10.3755151860957
+                ],
+                "p": 0.9580083983203359,
+                "p_holm_within_family": 0.9580083983203359,
+                "p_holm_all_risks": 0.9580083983203359
+              }
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | least_risk": {
+              "area": 9.35194329624482,
+              "area_ci95": [
+                4.241518595726942,
+                15.518036855958394
+              ],
+              "minus_patience": {
+                "difference": -6.784139508915477,
+                "ci95": [
+                  -20.632073678321813,
+                  -1.8897617971419496
+                ],
+                "p": 0.13357328534293142,
+                "p_holm_within_family": 0.13357328534293142
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 21.67120689208787,
+              "area_ci95": [
+                11.860244290980262,
+                37.0166384886755
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 9.673185625739013,
+              "area_ci95": [
+                4.357710879505921,
+                18.796292676223143
+              ],
+              "minus_patience": {
+                "difference": -11.998021266348857,
+                "ci95": [
+                  -22.29435576784544,
+                  -5.289563979684989
+                ],
+                "p": 0.014797040591881624,
+                "p_holm_within_family": 0.014797040591881624
+              }
+            }
+          }
+        }
+      }
+    },
+    "pooled": {
+      "status": "complete",
+      "target_curves": 5242,
+      "comparison": {
+        "val_regret_pct": {
+          "curves": 5242,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | val_regret_pct | full": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                5.431181094726404
+              ]
+            },
+            "Patience x min_delta | val_regret_pct | least_risk": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                14.72201303784363
+              ]
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | full": {
+              "area": 3.072808385189278,
+              "area_ci95": [
+                1.7298864833230487,
+                5.989827740331953
+              ],
+              "minus_patience": {
+                "difference": 3.072808385189278,
+                "ci95": [
+                  -0.6966569036724095,
+                  4.7139090511883746
+                ],
+                "p": 0.05298940211957608,
+                "p_holm_within_family": 0.05298940211957608,
+                "p_holm_all_risks": 0.15896820635872824
+              }
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | least_risk": {
+              "area": 3.072808385189278,
+              "area_ci95": [
+                1.7298864833230487,
+                5.989827740331953
+              ],
+              "minus_patience": {
+                "difference": 3.072808385189278,
+                "ci95": [
+                  -9.893106723053576,
+                  4.687152666999442
+                ],
+                "p": 0.23235352929414116,
+                "p_holm_within_family": 0.23235352929414116
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                28.43425058063536
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 3.209835695126579,
+              "area_ci95": [
+                1.6585891510509763,
+                8.214403091768101
+              ],
+              "minus_patience": {
+                "difference": 3.209835695126579,
+                "ci95": [
+                  -22.16615843491803,
+                  5.61434934810422
+                ],
+                "p": 0.23895220955808838,
+                "p_holm_within_family": 0.23895220955808838
+              }
+            }
+          }
+        },
+        "premature_rate_pct": {
+          "curves": 5242,
+          "cap_range": [
+            0,
+            5.0
+          ],
+          "policies": {
+            "Patience x min_delta | premature_rate_pct | full": {
+              "area": 1.2256604565509692,
+              "area_ci95": [
+                0.0,
+                7.946343712006922
+              ]
+            },
+            "Patience x min_delta | premature_rate_pct | least_risk": {
+              "area": 2.239800502604887,
+              "area_ci95": [
+                0.0,
+                17.12150929240194
+              ]
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | full": {
+              "area": 5.477870617872731,
+              "area_ci95": [
+                4.001618800878622,
+                7.375442244243698
+              ],
+              "minus_patience": {
+                "difference": 4.252210161321762,
+                "ci95": [
+                  -1.934725774232448,
+                  6.2697878791669215
+                ],
+                "p": 0.14757048590281943,
+                "p_holm_within_family": 0.14757048590281943,
+                "p_holm_all_risks": 0.29514097180563886
+              }
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | least_risk": {
+              "area": 5.477870617872731,
+              "area_ci95": [
+                4.001618800878622,
+                7.375442244243698
+              ],
+              "minus_patience": {
+                "difference": 3.238070115267844,
+                "ci95": [
+                  -10.81586554839708,
+                  6.2458473756062505
+                ],
+                "p": 0.3817236552689462,
+                "p_holm_within_family": 0.3817236552689462
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 2.522811044851563,
+              "area_ci95": [
+                0.0,
+                32.5127474646427
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 5.422717071412906,
+              "area_ci95": [
+                3.8995668181011967,
+                7.694386347637347
+              ],
+              "minus_patience": {
+                "difference": 2.8999060265613434,
+                "ci95": [
+                  -25.810150358363128,
+                  6.245861083118929
+                ],
+                "p": 0.4491101779644071,
+                "p_holm_within_family": 0.4491101779644071
+              }
+            }
+          }
+        },
+        "test_accuracy_drop_pp": {
+          "curves": 4444,
+          "cap_range": [
+            0,
+            0.5
+          ],
+          "policies": {
+            "Patience x min_delta | test_accuracy_drop_pp | full": {
+              "area": 34.372329033230216,
+              "area_ci95": [
+                28.617613758783275,
+                40.74738721113497
+              ]
+            },
+            "Patience x min_delta | test_accuracy_drop_pp | least_risk": {
+              "area": 34.47479496296733,
+              "area_ci95": [
+                28.705875746072373,
+                40.778401125629806
+              ]
+            },
+            "LC-PFN (probability of improvement) | test_accuracy_drop_pp | full": {
+              "area": 20.51718789276378,
+              "area_ci95": [
+                13.964780527420812,
+                28.333691783672418
+              ],
+              "minus_patience": {
+                "difference": -13.855141140466436,
+                "ci95": [
+                  -20.52793441542894,
+                  -7.026696147812819
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003,
+                "p_holm_all_risks": 0.0007998400319936012
+              }
+            },
+            "LC-PFN (probability of improvement) | test_accuracy_drop_pp | least_risk": {
+              "area": 20.51718789276378,
+              "area_ci95": [
+                13.964780527420812,
+                28.333691783672418
+              ],
+              "minus_patience": {
+                "difference": -13.95760707020355,
+                "ci95": [
+                  -20.535041365827993,
+                  -7.074112857863626
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 35.900365965327076,
+              "area_ci95": [
+                30.478100499127308,
+                42.47243840461524
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 21.370283733049668,
+              "area_ci95": [
+                14.78760036859257,
+                30.076888946391342
+              ],
+              "minus_patience": {
+                "difference": -14.530082232277408,
+                "ci95": [
+                  -21.2871336649801,
+                  -7.688610434185402
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003
+              }
+            }
+          }
+        },
+        "capped_val_regret_pct": {
+          "curves": 5242,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | capped_val_regret_pct | full": {
+              "area": 14.537719882085645,
+              "area_ci95": [
+                0.0,
+                34.3319672872999
+              ]
+            },
+            "Patience x min_delta | capped_val_regret_pct | least_risk": {
+              "area": 16.17389436020652,
+              "area_ci95": [
+                0.0,
+                35.00492095245013
+              ]
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | full": {
+              "area": 12.546576670224326,
+              "area_ci95": [
+                9.570858447995068,
+                16.212518391463274
+              ],
+              "minus_patience": {
+                "difference": -1.9911432118613188,
+                "ci95": [
+                  -19.294349449155643,
+                  10.98431183501358
+                ],
+                "p": 0.8438312337532493,
+                "p_holm_within_family": 0.8438312337532493,
+                "p_holm_all_risks": 0.8438312337532493
+              }
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | least_risk": {
+              "area": 12.546576670224326,
+              "area_ci95": [
+                9.570858447995068,
+                16.212518391463274
+              ],
+              "minus_patience": {
+                "difference": -3.6273176899821955,
+                "ci95": [
+                  -19.88807947577607,
+                  10.907459308188967
+                ],
+                "p": 0.6966606678664267,
+                "p_holm_within_family": 0.6966606678664267
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 18.821091178376623,
+              "area_ci95": [
+                0.0,
+                42.70803864638675
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 12.984804811543265,
+              "area_ci95": [
+                9.950502505029744,
+                17.533163890816272
+              ],
+              "minus_patience": {
+                "difference": -5.836286366833358,
+                "ci95": [
+                  -26.74667009587907,
+                  11.454946454450628
+                ],
+                "p": 0.6414717056588682,
+                "p_holm_within_family": 0.6414717056588682
+              }
+            }
+          }
+        }
+      }
+    },
+    "lowo/pd1": {
+      "status": "complete",
+      "target_curves": 1398,
+      "comparison": {
+        "val_regret_pct": {
+          "curves": 1398,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | val_regret_pct | full": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "Patience x min_delta | val_regret_pct | least_risk": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                14.560656360091446
+              ]
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | full": {
+              "area": 0.5019443393427379,
+              "area_ci95": [
+                0.0736293731999663,
+                1.8233646188478168
+              ],
+              "minus_patience": {
+                "difference": 0.5019443393427379,
+                "ci95": [
+                  0.06682842325799991,
+                  1.8227428155735945
+                ],
+                "p": 0.1827634473105379,
+                "p_holm_within_family": 0.1827634473105379,
+                "p_holm_all_risks": 0.3655268946210758
+              }
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | least_risk": {
+              "area": 0.5019443393427379,
+              "area_ci95": [
+                0.0736293731999663,
+                1.8233646188478168
+              ],
+              "minus_patience": {
+                "difference": 0.5019443393427379,
+                "ci95": [
+                  -14.155254874535455,
+                  1.536851311406301
+                ],
+                "p": 0.42231553689262147,
+                "p_holm_within_family": 0.42231553689262147
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 0.0,
+              "area_ci95": [
+                0.0,
+                26.640890688676265
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 0.7397970048794663,
+              "area_ci95": [
+                0.10719285599073995,
+                5.423470897674257
+              ],
+              "minus_patience": {
+                "difference": 0.7397970048794663,
+                "ci95": [
+                  -23.710516456371106,
+                  3.0123910473990376
+                ],
+                "p": 0.4439112177564487,
+                "p_holm_within_family": 0.4439112177564487
+              }
+            }
+          }
+        },
+        "premature_rate_pct": {
+          "curves": 1398,
+          "cap_range": [
+            0,
+            5.0
+          ],
+          "policies": {
+            "Patience x min_delta | premature_rate_pct | full": {
+              "area": 8.023881112730953,
+              "area_ci95": [
+                0.6549833353126938,
+                20.594463632880984
+              ]
+            },
+            "Patience x min_delta | premature_rate_pct | least_risk": {
+              "area": 9.54204828300527,
+              "area_ci95": [
+                0.0,
+                20.78598105696831
+              ]
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | full": {
+              "area": 3.595546393560722,
+              "area_ci95": [
+                1.0002763548862008,
+                8.029326286321764
+              ],
+              "minus_patience": {
+                "difference": -4.4283347191702305,
+                "ci95": [
+                  -14.734530565142727,
+                  1.788178162929426
+                ],
+                "p": 0.42091581683663265,
+                "p_holm_within_family": 0.42091581683663265,
+                "p_holm_all_risks": 0.42091581683663265
+              }
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | least_risk": {
+              "area": 3.595546393560722,
+              "area_ci95": [
+                1.0002763548862008,
+                8.029326286321764
+              ],
+              "minus_patience": {
+                "difference": -5.946501889444548,
+                "ci95": [
+                  -15.12994399375365,
+                  1.665024836559952
+                ],
+                "p": 0.21615676864627076,
+                "p_holm_within_family": 0.21615676864627076
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 11.287507890441312,
+              "area_ci95": [
+                0.0,
+                27.3916587361521
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 3.8557905338377125,
+              "area_ci95": [
+                1.0707780092208659,
+                9.869150596929325
+              ],
+              "minus_patience": {
+                "difference": -7.431717356603599,
+                "ci95": [
+                  -20.15470965373731,
+                  2.130323687203742
+                ],
+                "p": 0.22795440911817635,
+                "p_holm_within_family": 0.22795440911817635
+              }
+            }
+          }
+        },
+        "test_accuracy_drop_pp": {
+          "curves": 800,
+          "cap_range": [
+            0,
+            0.5
+          ],
+          "policies": {
+            "Patience x min_delta | test_accuracy_drop_pp | full": {
+              "area": 28.584146282227316,
+              "area_ci95": [
+                17.036939304517777,
+                45.663412534849044
+              ]
+            },
+            "Patience x min_delta | test_accuracy_drop_pp | least_risk": {
+              "area": 29.526929094063416,
+              "area_ci95": [
+                17.65209524568388,
+                46.69239830193463
+              ]
+            },
+            "LC-PFN (probability of improvement) | test_accuracy_drop_pp | full": {
+              "area": 8.67026322640677,
+              "area_ci95": [
+                0.7941318870260442,
+                25.555007579581762
+              ],
+              "minus_patience": {
+                "difference": -19.91388305582055,
+                "ci95": [
+                  -32.629383189229216,
+                  -7.389767429496238
+                ],
+                "p": 0.0009998000399920016,
+                "p_holm_within_family": 0.0009998000399920016,
+                "p_holm_all_risks": 0.003999200159968006
+              }
+            },
+            "LC-PFN (probability of improvement) | test_accuracy_drop_pp | least_risk": {
+              "area": 8.67026322640677,
+              "area_ci95": [
+                0.7941318870260442,
+                25.555007579581762
+              ],
+              "minus_patience": {
+                "difference": -20.856665867656645,
+                "ci95": [
+                  -33.789847791057575,
+                  -8.443530234978873
+                ],
+                "p": 0.0009998000399920016,
+                "p_holm_within_family": 0.0009998000399920016
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 36.45792023916702,
+              "area_ci95": [
+                23.966393436020798,
+                58.23047783680337
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 11.353238009620533,
+              "area_ci95": [
+                1.4986457945658034,
+                40.38618649260671
+              ],
+              "minus_patience": {
+                "difference": -25.104682229546484,
+                "ci95": [
+                  -42.138984737548206,
+                  -10.224206965218938
+                ],
+                "p": 0.0021995600879824036,
+                "p_holm_within_family": 0.0021995600879824036
+              }
+            }
+          }
+        },
+        "capped_val_regret_pct": {
+          "curves": 1398,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | capped_val_regret_pct | full": {
+              "area": 18.05093059784981,
+              "area_ci95": [
+                9.480542053220725,
+                28.888514272631593
+              ]
+            },
+            "Patience x min_delta | capped_val_regret_pct | least_risk": {
+              "area": 18.828867995851144,
+              "area_ci95": [
+                10.279546880296294,
+                29.498834873070688
+              ]
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | full": {
+              "area": 9.184491248860345,
+              "area_ci95": [
+                4.207192961560225,
+                16.031804681792217
+              ],
+              "minus_patience": {
+                "difference": -8.866439348989465,
+                "ci95": [
+                  -16.367967117435327,
+                  -2.8164848088386725
+                ],
+                "p": 0.01219756048790242,
+                "p_holm_within_family": 0.01219756048790242,
+                "p_holm_all_risks": 0.036592681463707255
+              }
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | least_risk": {
+              "area": 9.184491248860345,
+              "area_ci95": [
+                4.207192961560225,
+                16.031804681792217
+              ],
+              "minus_patience": {
+                "difference": -9.6443767469908,
+                "ci95": [
+                  -17.062604582312666,
+                  -3.9137700878815163
+                ],
+                "p": 0.006798640271945611,
+                "p_holm_within_family": 0.006798640271945611
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 21.67120689208787,
+              "area_ci95": [
+                11.860244290980262,
+                37.0166384886755
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 9.78410994659521,
+              "area_ci95": [
+                4.433425059384504,
+                19.05598683191685
+              ],
+              "minus_patience": {
+                "difference": -11.88709694549266,
+                "ci95": [
+                  -22.158733615623078,
+                  -5.12587736159402
+                ],
+                "p": 0.015796840631873626,
+                "p_holm_within_family": 0.015796840631873626
+              }
+            }
+          }
+        }
+      }
+    },
+    "lowo/lcbench": {
+      "status": "complete",
+      "target_curves": 3500,
+      "comparison": {
+        "val_regret_pct": {
+          "curves": 3500,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | val_regret_pct | full": {
+              "area": 37.87671641791045,
+              "area_ci95": [
+                27.572988272921105,
+                46.20714726368159
+              ]
+            },
+            "Patience x min_delta | val_regret_pct | least_risk": {
+              "area": 38.303084577114426,
+              "area_ci95": [
+                28.064609737029148,
+                46.706448685145695
+              ]
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | full": {
+              "area": 7.620304193319117,
+              "area_ci95": [
+                4.1179826581378824,
+                12.167278749111583
+              ],
+              "minus_patience": {
+                "difference": -30.256412224591333,
+                "ci95": [
+                  -37.24875366027008,
+                  -20.625212153518124
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003,
+                "p_holm_all_risks": 0.0007998400319936012
+              }
+            },
+            "LC-PFN (probability of improvement) | val_regret_pct | least_risk": {
+              "area": 7.620304193319117,
+              "area_ci95": [
+                4.1179826581378824,
+                12.167278749111583
+              ],
+              "minus_patience": {
+                "difference": -30.682780383795308,
+                "ci95": [
+                  -37.70912416488983,
+                  -21.135519474058302
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 39.1193802416489,
+              "area_ci95": [
+                29.453228642501777,
+                51.496887633262254
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 8.362297085998579,
+              "area_ci95": [
+                4.27336105188344,
+                14.849575550817342
+              ],
+              "minus_patience": {
+                "difference": -30.75708315565032,
+                "ci95": [
+                  -39.597180241648914,
+                  -21.774949822317
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003
+              }
+            }
+          }
+        },
+        "premature_rate_pct": {
+          "curves": 3500,
+          "cap_range": [
+            0,
+            5.0
+          ],
+          "policies": {
+            "Patience x min_delta | premature_rate_pct | full": {
+              "area": 38.48714427860697,
+              "area_ci95": [
+                30.125881094527365,
+                47.76727221037668
+              ]
+            },
+            "Patience x min_delta | premature_rate_pct | least_risk": {
+              "area": 39.21760625444208,
+              "area_ci95": [
+                31.14035188343994,
+                48.2638619047619
+              ]
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | full": {
+              "area": 6.256614072494669,
+              "area_ci95": [
+                4.572412082444918,
+                8.342517412935324
+              ],
+              "minus_patience": {
+                "difference": -32.2305302061123,
+                "ci95": [
+                  -40.78469644633974,
+                  -24.388688770433554
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003,
+                "p_holm_all_risks": 0.0007998400319936012
+              }
+            },
+            "LC-PFN (probability of improvement) | premature_rate_pct | least_risk": {
+              "area": 6.256614072494669,
+              "area_ci95": [
+                4.572412082444918,
+                8.342517412935324
+              ],
+              "minus_patience": {
+                "difference": -32.96099218194741,
+                "ci95": [
+                  -41.31841492537315,
+                  -25.50162672352523
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 39.94879317697228,
+              "area_ci95": [
+                32.17520369580669,
+                49.72307555081735
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 6.291820895522388,
+              "area_ci95": [
+                4.575395593461265,
+                9.159858422174839
+              ],
+              "minus_patience": {
+                "difference": -33.656972281449896,
+                "ci95": [
+                  -42.06175785358919,
+                  -26.5358881307747
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003
+              }
+            }
+          }
+        },
+        "test_accuracy_drop_pp": {
+          "curves": 3500,
+          "cap_range": [
+            0,
+            0.5
+          ],
+          "policies": {
+            "Patience x min_delta | test_accuracy_drop_pp | full": {
+              "area": 35.372446339729926,
+              "area_ci95": [
+                29.22519331911869,
+                42.38170007107321
+              ]
+            },
+            "Patience x min_delta | test_accuracy_drop_pp | least_risk": {
+              "area": 35.70235110163469,
+              "area_ci95": [
+                29.404483582089558,
+                42.53837711442786
+              ]
+            },
+            "LC-PFN (probability of improvement) | test_accuracy_drop_pp | full": {
+              "area": 22.929717128642498,
+              "area_ci95": [
+                16.233739445628995,
+                30.83498180525941
+              ],
+              "minus_patience": {
+                "difference": -12.442729211087428,
+                "ci95": [
+                  -19.554131769722815,
+                  -5.396860838663823
+                ],
+                "p": 0.0007998400319936012,
+                "p_holm_within_family": 0.0007998400319936012,
+                "p_holm_all_risks": 0.0007998400319936012
+              }
+            },
+            "LC-PFN (probability of improvement) | test_accuracy_drop_pp | least_risk": {
+              "area": 22.929717128642498,
+              "area_ci95": [
+                16.233739445628995,
+                30.83498180525941
+              ],
+              "minus_patience": {
+                "difference": -12.772633972992192,
+                "ci95": [
+                  -19.780038450604124,
+                  -5.534635394456288
+                ],
+                "p": 0.0005998800239952009,
+                "p_holm_within_family": 0.0005998800239952009
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 36.2752579957356,
+              "area_ci95": [
+                30.556033120113717,
+                43.37275060412224
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 23.682905472636815,
+              "area_ci95": [
+                17.023770717839376,
+                32.84786496090972
+              ],
+              "minus_patience": {
+                "difference": -12.592352523098786,
+                "ci95": [
+                  -19.626636318407954,
+                  -5.508861122956645
+                ],
+                "p": 0.0003999200159968006,
+                "p_holm_within_family": 0.0003999200159968006
+              }
+            }
+          }
+        },
+        "capped_val_regret_pct": {
+          "curves": 3500,
+          "cap_range": [
+            0,
+            1.0
+          ],
+          "policies": {
+            "Patience x min_delta | capped_val_regret_pct | full": {
+              "area": 45.62509168443496,
+              "area_ci95": [
+                38.08477683013504,
+                53.22965813788201
+              ]
+            },
+            "Patience x min_delta | capped_val_regret_pct | least_risk": {
+              "area": 45.94152380952381,
+              "area_ci95": [
+                38.45028343994314,
+                53.63722835820895
+              ]
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | full": {
+              "area": 15.330228855721392,
+              "area_ci95": [
+                12.016174271499645,
+                19.533139019189765
+              ],
+              "minus_patience": {
+                "difference": -30.29486282871357,
+                "ci95": [
+                  -35.48157846481876,
+                  -24.84692658137883
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003,
+                "p_holm_all_risks": 0.0007998400319936012
+              }
+            },
+            "LC-PFN (probability of improvement) | capped_val_regret_pct | least_risk": {
+              "area": 15.330228855721392,
+              "area_ci95": [
+                12.016174271499645,
+                19.533139019189765
+              ],
+              "minus_patience": {
+                "difference": -30.611294953802414,
+                "ci95": [
+                  -35.86705380241648,
+                  -25.23059587775409
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003
+              }
+            },
+            "Patience x min_delta | envelope": {
+              "area": 47.13134328358209,
+              "area_ci95": [
+                40.10010483297797,
+                55.007158706467656
+              ]
+            },
+            "LC-PFN (probability of improvement) | envelope": {
+              "area": 15.748605543710022,
+              "area_ci95": [
+                12.447529921819475,
+                21.34481933191187
+              ],
+              "minus_patience": {
+                "difference": -31.38273773987207,
+                "ci95": [
+                  -36.0463025586354,
+                  -26.356850461975856
+                ],
+                "p": 0.0001999600079984003,
+                "p_holm_within_family": 0.0001999600079984003
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

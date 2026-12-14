@@ -48,11 +48,12 @@ def curves_path(workload: str) -> Path:
 
 
 def run_one(lr: float, batch_size: int, seed: int, epochs: int, subset: int,
-            val_size: int, threads: int, extra_args: list[str] | None = None) -> dict:
+            val_size: int, threads: int, extra_args: list[str] | None = None,
+            test_size: int = 0) -> dict:
     cmd = [sys.executable, str(TRAINING_SCRIPT), "--epochs", str(epochs), "--lr", str(lr),
            "--batch-size", str(batch_size), "--subset-size", str(subset),
            "--val-size", str(val_size), "--seed", str(seed), "--workers", "0",
-           "--cpu-threads", str(threads), *(extra_args or [])]
+           "--cpu-threads", str(threads), "--test-size", str(test_size), *(extra_args or [])]
     start = time.time()
     out = subprocess.run(cmd, capture_output=True, text=True, cwd=str(REPO_ROOT))
     epochs_log = []
@@ -70,6 +71,9 @@ def run_one(lr: float, batch_size: int, seed: int, epochs: int, subset: int,
         "val_loss": [e["val_loss"] for e in epochs_log],
         "val_acc": [e["val_acc"] for e in epochs_log],
         "epoch_seconds": [e["epoch_seconds"] for e in epochs_log],
+        **({"test_size": test_size,
+            "test_loss": [e["test_loss"] for e in epochs_log],
+            "test_acc": [e["test_acc"] for e in epochs_log]} if test_size else {}),
         "wall_seconds": time.time() - start,
     }
 
@@ -82,6 +86,9 @@ def main():
     parser.add_argument("--subset-size", type=int, default=4000)
     parser.add_argument("--val-size", type=int, default=2000)
     parser.add_argument("--parallel", type=int, default=2)
+    parser.add_argument("--threads", type=int, default=None, help="CPU threads per run")
+    parser.add_argument("--test-size", type=int, default=0,
+                        help="Disjoint test images scored every epoch (never seen by a policy)")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
     extra_args, lrs = WORKLOADS[args.workload]
@@ -95,11 +102,12 @@ def main():
     grid = [(lr, bs, s) for lr, bs, s in itertools.product(lrs, BATCH_SIZES, args.seeds)
             if f"lr{lr:g}_bs{bs}_s{s}" not in done]
     print(f"{len(done)} runs already collected, {len(grid)} to go", flush=True)
-    threads = max(1, 4 // args.parallel)
+    threads = args.threads or max(1, 4 // args.parallel)
 
     def job(cfg):
         lr, bs, s = cfg
-        rec = run_one(lr, bs, s, args.epochs, args.subset_size, args.val_size, threads, extra_args)
+        rec = run_one(lr, bs, s, args.epochs, args.subset_size, args.val_size, threads, extra_args,
+                      args.test_size)
         rec["workload"] = args.workload
         with args.out.open("a") as f:
             f.write(json.dumps(rec) + "\n")
