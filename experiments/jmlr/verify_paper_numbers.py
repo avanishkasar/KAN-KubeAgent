@@ -24,6 +24,7 @@ EPOCH = "phase2c_cf3_points.json"
 FIXED10 = "phase2c_fixed10.json"
 LCPFN = "phase2c_lcpfn.json"
 LCPFN_REL = "phase2c_lcpfn_rel.json"
+BUDGETSTOP = "phase2c_budgetstop.json"
 EXPANDED = "phase2c_cf3_relpat.json"
 FIVE_FOLD = "phase2c_cf5_relpat.json"
 EXTRA = "phase2c_extra.json"
@@ -544,6 +545,19 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
                     gains == [(LC, MEAN)], f"{LCPFN_REL} significant gains = {gains}")
     write("Its only significant gain is", difference(LCPFN_REL, LC, MEAN, lcpfn), policy(LCPFN_REL, LC, MEAN, PAT, "area"))
     check_signs(audit, "mean-regret area points on LOBO LCBench, where patience", LCPFN_REL, [(LC, MEAN, lcpfn, True)])
+    fx = "Fixed-fraction stop"
+    fractions = key(BUDGETSTOP, "config", "fractions")
+    write("It stops every run unconditionally at evaluation", *(derive(q, fractions, operation="stop fraction") for q in fractions.value))
+    fx_panels = list(archive(BUDGETSTOP)["panels"])
+    fx_worse = sum(all(difference(BUDGETSTOP, pn, r, fx).value < 0 and significant(holm(BUDGETSTOP, pn, r, fx)) for r in RISKS)
+                   for pn in fx_panels)
+    write("Fixed-fraction stopping trails expanded-grid patience",
+          derive(fx_worse, key(BUDGETSTOP, "panels"), operation="panels with both primary risks significantly worse"),
+          derive(len(fx_panels), key(BUDGETSTOP, "panels"), operation="count panels"))
+    check_signs(audit, "on LOBO NAS-Bench-201 neither difference is significant", BUDGETSTOP,
+                [("lobo/nb201", r, fx, False) for r in RISKS])
+    write("On LOBO LCBench its capped-regret and premature-stop frontier areas are",
+          *(policy(BUDGETSTOP, LC, r, m, "area") for m in (fx, PAT) for r in RISKS))
     write("The {n}-feature KAN remains ahead", feature_count)
     check_signs(audit, "with both differences significant on LOBO LCBench and the premature-stop difference significant in the pooled panel",
                 WIDE, [(p, r, KAN, p == LC or r == PREMATURE) for p in (LC, POOL) for r in RISKS])
@@ -599,7 +613,8 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
                                 f"{pv.source} = {pv.value}; {delta.source} = {delta.value}")
     write("On LOBO own v2, both vetoes", *(derive(-d.value, d, operation="size of reduction")
                                            for d in (own_veto[1], difference(DELAY, OWN, PREMATURE, RIDGE_VETO))))
-    check_signs(audit, "both vetoes significantly reduce", DELAY, [(OWN, PREMATURE, m, True) for m in (KAN_VETO, RIDGE_VETO)])
+    check_signs(audit, "both vetoes have significantly lower premature-stop frontier area", DELAY,
+                [(OWN, PREMATURE, m, True) for m in (KAN_VETO, RIDGE_VETO)])
     check_signs(audit, "Without WMT in the source cohort, neither KAN veto gain", NOWMT, [(LC, r, KAN_VETO, False) for r in RISKS])
 
     write("With \\(K=", folds(FIVE_FOLD), *(difference(f, LC, r) for f in (FIVE_FOLD, EXPANDED) for r in RISKS), folds(EXPANDED))
