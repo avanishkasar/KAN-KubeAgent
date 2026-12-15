@@ -20,6 +20,8 @@ OPERATING = "figures/operating_points.md"
 GRID_OPERATING = "figures/operating_points_grids.md"
 PAIRED_REPORT = "figures/fixedcap_paired.md"
 PAIRED_MATCHED, PAIRED_EXPANDED = "phase2c_paired_union.json", "phase2c_paired_both.json"
+PAIRED_NONB_REPORT = "figures/fixedcap_paired_nonb.md"
+PAIRED_NONB_MATCHED, PAIRED_NONB_EXPANDED = "phase2c_paired_nonb_union.json", "phase2c_paired_nonb_both.json"
 WIDE, FRACTION, PRECHELT, DELAY, NOWMT = (
     f"phase2c_{name}.json" for name in ("widepat", "relonly", "prechelt", "delay", "nowmt_rel")
 )
@@ -489,18 +491,20 @@ def paired_risk_evidence(panel: str, risk: str, index: int, cap: Evidence) -> li
     )]
 
 
-def check_paired_fixed_caps(audit: Audit, grid_report: list[str]) -> None:
+def read_paired_report(
+    audit: Audit, report_name: str, matched: str, expanded: str,
+) -> tuple[str, dict[tuple[str, str], list[PairedCap]]] | None:
     from experiments.jmlr.fixedcap_paired import markdown
 
-    sources = f"{PAIRED_REPORT} regenerated from {PAIRED_MATCHED} and {PAIRED_EXPANDED}"
+    sources = f"{report_name} regenerated from {matched} and {expanded}"
     try:
-        report = (RESULTS / PAIRED_REPORT).read_text(encoding="utf-8")
-        regenerated = markdown(archive(PAIRED_MATCHED), archive(PAIRED_EXPANDED), PAIRED_MATCHED, PAIRED_EXPANDED)
+        report = (RESULTS / report_name).read_text(encoding="utf-8")
+        regenerated = markdown(archive(matched), archive(expanded), matched, expanded)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         audit.record(0, "UNMATCHED", f"{sources}: {exc}")
-        return
+        return None
     audit.assertion(0, "Paired fixed-cap report matches both replay archives", True, report == regenerated, sources)
-    for replay, original in ((PAIRED_MATCHED, MATCHED), (PAIRED_EXPANDED, EXPANDED)):
+    for replay, original in ((matched, MATCHED), (expanded, EXPANDED)):
         grid, reference = (key(file, "config", "patience_grid") for file in (replay, original))
         audit.assertion(0, "Paired replay uses the reported patience grid", True,
                         bool(grid.value) and grid.value == reference.value, f"{grid.source}, {reference.source}")
@@ -514,9 +518,18 @@ def check_paired_fixed_caps(audit: Audit, grid_report: list[str]) -> None:
         panel, risk, cap, _, _, delta, ci, *tails = cells
         lower, upper = ci.strip("[]").split(", ")
         fields = (cap, delta, lower, upper, *tails)
-        evidence = (Evidence(float(value), f"{PAIRED_REPORT}:{line_number}#{field}")
+        evidence = (Evidence(float(value), f"{report_name}:{line_number}#{field}")
                     for value, field in zip(fields, PairedCap._fields, strict=True))
         points.setdefault((panel, risks[risk]), []).append(PairedCap(*evidence))
+    return regenerated, points
+
+
+def check_paired_fixed_caps(audit: Audit, grid_report: list[str]) -> None:
+    result = read_paired_report(audit, PAIRED_REPORT, PAIRED_MATCHED, PAIRED_EXPANDED)
+    if result is None:
+        return
+    regenerated, points = result
+    sources = f"{PAIRED_REPORT} regenerated from {PAIRED_MATCHED} and {PAIRED_EXPANDED}"
 
     confidence_level = re.search(r"Pointwise (\d+)%", regenerated)
     level = Evidence(int(confidence_level[1]) if confidence_level else None, f"{PAIRED_REPORT}#confidence level")
@@ -584,20 +597,17 @@ def check_paired_fixed_caps(audit: Audit, grid_report: list[str]) -> None:
         return
     null = Evidence(0, "null savings difference")
     differences = [row.difference for row in lcb]
-    position = audit.sentence("Across the reported LOBO LCBench caps",
-                              min(differences, key=lambda e: e.value), max(differences, key=lambda e: e.value),
-                              level, null)
+    audit.sentence("Across the reported LOBO LCBench caps",
+                   min(differences, key=lambda e: e.value), max(differences, key=lambda e: e.value))
+    position = audit.sentence(r"All {n} paired", Evidence(len(lcb), sources), level, null)
     audit.assertion(position, "Every LOBO LCBench interval is above zero", True,
                     all(row.lower.value > 0 for row in lcb), sources)
-    audit.sentence("Overall, {n} of {n} pointwise intervals exclude",
-                   Evidence(sum(row.lower.value > 0 or row.upper.value < 0 for row in all_rows), sources),
-                   Evidence(len(all_rows), sources), null)
     position = audit.sentence("The LOBO PD1 capped-regret savings intervals include", null,
                               Evidence(sum(row.lower.value <= 0 <= row.upper.value for row in pd1_capped), sources))
     audit.assertion(position, "Every LOBO PD1 capped-regret interval includes zero", True,
                     all(row.lower.value <= 0 <= row.upper.value for row in pd1_capped), sources)
     pd1 = [row for (panel, _risk), rows in points.items() if panel == PD for row in rows]
-    audit.sentence("Across the paired comparisons, the expanded-grid P90",
+    audit.sentence("Across the full-source paired comparisons, the expanded-grid P90",
                    max((row.expanded_p90 for row in all_rows), key=lambda e: e.value),
                    max((row.expanded_max for row in lcb), key=lambda e: e.value),
                    max((row.expanded_max for row in pd1), key=lambda e: e.value))
@@ -619,6 +629,100 @@ def check_paired_fixed_caps(audit: Audit, grid_report: list[str]) -> None:
                     all(risk.value > row.cap.value for risk, row in zip(pd1_risks, pd1_caps, strict=True))
                     if pd1_caps and all(risk.value is not None for risk in pd1_risks) else None,
                     ", ".join(s.source for s in pd1_risks))
+    check_paired_nb_exclusion(audit, {risk: rows for (panel, risk), rows in points.items() if panel == LC})
+
+
+def check_paired_nb_exclusion(audit: Audit, full_source: dict[str, list[PairedCap]]) -> None:
+    from experiments.jmlr.operating_points import CAP_FRACTIONS, FIXED_CAP_KEY
+
+    result = read_paired_report(audit, PAIRED_NONB_REPORT, PAIRED_NONB_MATCHED, PAIRED_NONB_EXPANDED)
+    if result is None:
+        return
+    regenerated, points = result
+    sources = f"{PAIRED_NONB_MATCHED}, {PAIRED_NONB_EXPANDED}, and {PAIRED_NONB_REPORT}"
+    sensitivity = {risk: rows for (panel, risk), rows in points.items() if panel == LC}
+    expected_caps = {risk: [row.cap.value for row in rows] for risk, rows in full_source.items()}
+    actual_caps = {risk: [row.cap.value for row in rows] for risk, rows in sensitivity.items()}
+    audit.assertion(0, "Source exclusion reports every full-source LOBO LCBench cap", True,
+                    actual_caps == expected_caps and len(sensitivity) == len(points), sources)
+
+    nb_workload = "nb201/cifar10-valid"
+    nb_budget = key(COHORT, "benchmarks", "nb201", nb_workload, "evaluations", 0)
+    target_count = key(PAIRED_NONB_EXPANDED, "panels", LC, "target_curves")
+    position = audit.sentence("Recalibrating both grids without the", nb_budget, target_count)
+    for replay, original in ((PAIRED_NONB_MATCHED, PAIRED_MATCHED), (PAIRED_NONB_EXPANDED, PAIRED_EXPANDED)):
+        excluded = key(replay, "config", "excluded_workloads")
+        full_excluded = key(original, "config", "excluded_workloads")
+        audit.assertion(position, "NAS-Bench-201 is the sole source exclusion", True,
+                        excluded.value == [nb_workload] and full_excluded.value == [],
+                        f"{excluded.source}, {full_excluded.source}")
+        for risk in RISKS:
+            before, after = (key(file, "panels", LC, FIXED_CAP_KEY, risk) for file in (original, replay))
+            for left, right in zip_longest(before.value or [], after.value or []):
+                before_workloads = left["workloads"] if left else {}
+                after_workloads = right["workloads"] if right else {}
+                audit.assertion(position, "Source exclusion preserves the target curves", True,
+                                before_workloads.keys() == after_workloads.keys()
+                                and all(group["val_regret_pct"].keys() == after_workloads[name]["val_regret_pct"].keys()
+                                        for name, group in before_workloads.items())
+                                and sum(len(group["val_regret_pct"]) for group in after_workloads.values())
+                                == target_count.value, f"{before.source}, {after.source}, {target_count.source}")
+
+    position = audit.sentence("The expanded grid still selects budget-fraction settings", Evidence(0, "null savings difference"))
+    fraction_grid = key(FRACTION, "config", "patience_grid")
+    chosen_grid = key(PAIRED_NONB_EXPANDED, "config", "patience_grid")
+    folds = key(PAIRED_NONB_EXPANDED, "panels", LC, "folds")
+    for risk in RISKS:
+        for fraction in CAP_FRACTIONS:
+            index, cap = operating_point(LC, risk, Evidence(100 * fraction, "reported source-cap fractions"),
+                                         PAIRED_NONB_EXPANDED)
+            choices = key(PAIRED_NONB_EXPANDED, "panels", LC, "folds", "lcbench", "choices", PAT, risk, "full")
+            selected = [seed[index] for seed in choices.value] if choices.value else []
+            audit.assertion(position, f"Source exclusion selects a budget fraction at {risk} cap {cap.value}", True,
+                            bool(selected) and set(folds.value or {}) == {"lcbench"}
+                            and all(0 <= i < len(chosen_grid.value) and chosen_grid.value[i] in fraction_grid.value
+                                    for i in selected), f"{choices.source}, {chosen_grid.source}, {fraction_grid.source}")
+    audit.assertion(position, "Every source-exclusion interval is above zero", True,
+                    bool(sensitivity) and all(row.lower.value > 0 and row.difference.value > 0
+                                              for rows in sensitivity.values() for row in rows), sources)
+    position = audit.sentence("The savings advantage is smaller at each capped-regret cap after the exclusion")
+    capped = sensitivity.get("Capped regret", [])
+    full_capped = full_source.get("Capped regret", [])
+    audit.assertion(position, "Source exclusion reduces the savings difference at every capped-regret cap", True,
+                    bool(capped) and len(capped) == len(full_capped)
+                    and all(row.difference.value < full.difference.value for row, full in zip(capped, full_capped)),
+                    f"{PAIRED_REPORT}, {sources}")
+
+    label = "tab:fixedcap-nb-exclusion"
+    tables = [table for table in re.finditer(r"\\begin\{table\}.*?\\end\{table\}", audit.text, re.DOTALL)
+              if rf"\label{{{label}}}" in table[0]]
+    audit.assertion(0, "Source-exclusion table present once", True, len(tables) == 1, "manuscript table labels")
+    if len(tables) != 1:
+        return
+    table = tables[0]
+    confidence = re.search(r"Pointwise (\d+)%", regenerated)
+    level = Evidence(int(confidence[1]) if confidence else None, f"{PAIRED_NONB_REPORT}#confidence level")
+    caption = re.search(r"^\\caption\{(.+)\}$", table[0], re.MULTILINE)
+    if caption is None:
+        audit.record(table.start(), "UNMATCHED", f"{label} missing caption")
+    else:
+        audit.numbers(table.start() + caption.start(1), caption[1], [level], f"{label} caption")
+    counts: Counter[str] = Counter()
+    for row in re.finditer(r"^([^\n&]+) & (.+?)\s*\\\\$", table[0], re.MULTILINE):
+        risk = row[1]
+        if risk == "Risk":
+            continue
+        index = counts[risk]
+        counts[risk] += 1
+        expected = sensitivity.get(risk, [])
+        offset = table.start() + row.start(2)
+        if index >= len(expected):
+            audit.record(offset, "UNMATCHED", f"{label} unexpected row for {risk}")
+            continue
+        audit.numbers(offset, row[2], list(expected[index][:4]), f"{label} {risk} row {index + 1}")
+    audit.assertion(table.start(), "Source-exclusion table has every archived row", True,
+                    counts == Counter({risk: len(rows) for risk, rows in sensitivity.items()}), sources)
+    audit.remaining(table.start(), table[0])
 
 
 def check_matched_count(audit: Audit, fraction_grid: Evidence) -> None:
