@@ -41,6 +41,8 @@ from experiments import benchmark as B
 from experiments import generalization as G
 from experiments.jmlr import phase1_replay as P
 from experiments.jmlr import phase2_public as L
+from experiments.jmlr.operating_points import FIXED_CAP_KEY, reported_cap_indices
+from experiments.jmlr.operating_points import RISKS as REPORTED_RISKS
 from experiments.jmlr.phase2a_analysis import frontier_areas
 from experiments.jmlr.replay_resources import wait_for_memory
 
@@ -404,7 +406,38 @@ def selection_usage(folds: dict, patience_count: int) -> dict:
     return usage
 
 
-def run_panel(name, jobs, cohort, shared, workers, n_boot) -> dict:
+def fixed_cap_outcomes(
+    target: L.ReportTarget, policies: dict[str, np.ndarray]
+) -> dict[str, list[dict]]:
+    """Archive the full-fallback decisions on the operating-point report's curve sets."""
+    saved_metric = L.METRICS.index("saved_pct")
+    regret_metric = L.METRICS.index("val_regret_pct")
+    report = {}
+    for risk, _ in REPORTED_RISKS:
+        metric, upper = L.RISKS[risk]
+        comparable = np.isfinite(policies[L.FULL][0, :, metric])
+        outcomes = policies[f"{PAT} | {risk} | full"]
+        caps = (L.TUNE_BUDGETS * upper).tolist()
+        rows = []
+        for index in reported_cap_indices(caps, upper):
+            workloads = {}
+            for name, members in target.groups.items():
+                curves = members[comparable[members]]
+                if not len(curves):
+                    continue
+                savings = outcomes[index, curves, saved_metric]
+                regrets = outcomes[index, curves, regret_metric]
+                workloads[name] = {
+                    "mean_saved_pct": float(savings.mean()),
+                    "val_regret_pct": {target.ids[i]: float(regret)
+                                       for i, regret in zip(curves, regrets, strict=True)},
+                }
+            rows.append({"source_cap_pct": caps[index], "workloads": workloads})
+        report[risk] = rows
+    return report
+
+
+def run_panel(name, jobs, cohort, shared, workers, n_boot, *, record_fixed_caps: bool = False) -> dict:
     targets = tuple(dict.fromkeys(g for j in jobs for g in j.target_groups))
     target_ix = np.concatenate([cohort.groups[g] for g in targets])
     target = L.restrict_target(cohort, target_ix)
@@ -429,6 +462,8 @@ def run_panel(name, jobs, cohort, shared, workers, n_boot) -> dict:
              "folds": meta, "comparison": analyse(target, policies, n_boot)}
     if jobs[0].veto:
         panel["selection_usage"] = selection_usage(meta, len(cohort.patience))
+    if record_fixed_caps:
+        panel[FIXED_CAP_KEY] = fixed_cap_outcomes(target, policies)
     return panel
 
 
@@ -482,6 +517,8 @@ def main() -> None:
     ap.add_argument("--veto", action="store_true", help="add patience+gate-veto policies (ridge; KAN seed-mean score)")
     ap.add_argument("--delay-control", action="store_true", help="add score-free fixed delays after patience (requires --veto)")
     ap.add_argument("--prechelt", action="store_true", help="add the source-calibrated Prechelt GL/UP baseline")
+    ap.add_argument("--record-fixed-caps", action="store_true",
+                    help="archive workload savings and curve regrets for the reported patience caps")
     args = ap.parse_args()
     if args.delay_control and not args.veto:
         ap.error("--delay-control requires --veto")
@@ -504,6 +541,14 @@ def main() -> None:
     result = json.loads(args.output.read_text(encoding="utf-8")) if args.output.is_file() else {}
     delay_control = {"policy": FIXED_DELAY, "budget_fractions": list(DELAYS)} if args.delay_control else None
     config = result.get("config", {})
+    drop = {w for w in args.exclude.split(",") if w}
+    completed = [p for p in result.get("panels", {}).values() if p.get("status") == "complete"]
+    if any((FIXED_CAP_KEY in p) != args.record_fixed_caps for p in completed):
+        ap.error("existing panels use a different --record-fixed-caps setting; choose a separate --output")
+    if result and args.record_fixed_caps and config.get("patience_grid") != [list(x) for x in L.PATIENCE]:
+        ap.error("existing output uses a different patience grid; choose a separate --output")
+    if result and args.record_fixed_caps and config.get("excluded_workloads") != sorted(drop):
+        ap.error("existing output uses different workload exclusions; choose a separate --output")
     if result and (config.get("delay_control") != delay_control or bool(config.get("veto")) != args.veto):
         ap.error("existing output has different delay-control or veto settings; choose a separate --output")
     prechelt = {
@@ -518,7 +563,6 @@ def main() -> None:
     if result and result.get("config", {}).get("prechelt") != prechelt:
         ap.error("existing output has a different Prechelt grid or flag; choose a separate --output")
     cohort, sources, panels = build(args.exclude, prechelt=args.prechelt)
-    drop = {w for w in args.exclude.split(",") if w}
     result.setdefault("config", {
         "x5": "x5_div_budget", "features": L.COLS, "gate_seeds": args.seeds,
         "methods": "Ridge (tau 5%, 1%), x5-only ridge, EBM, KAN hindsight (tau 5%, 1%), KAN rule labels; PySR omitted",
@@ -557,7 +601,10 @@ def main() -> None:
             jobs = [Job(name, t, s, h, args.seeds, not args.no_ebm, args.crossfit, args.veto, args.delay_control)
                     for t, s, h in panels[name]]
             print(f"[{time.perf_counter() - started:7.0f}s] {name}: {len(jobs)} folds", flush=True)
-            result["panels"][name] = run_panel(name, jobs, cohort, shared, args.workers, args.n_bootstrap)
+            result["panels"][name] = run_panel(
+                name, jobs, cohort, shared, args.workers, args.n_bootstrap,
+                record_fixed_caps=args.record_fixed_caps,
+            )
             L.write_result(args.output, result)
     print(f"Wrote {args.output} after {time.perf_counter() - started:.0f}s", flush=True)
 

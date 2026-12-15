@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from collections import Counter
 from functools import cache
 from itertools import zip_longest
@@ -18,6 +19,8 @@ PAPER = ROOT / "paper/tmlr/main.tex"
 RESULTS = ROOT / "experiments/results/jmlr"
 OPERATING = "figures/operating_points.md"
 GRID_OPERATING = "figures/operating_points_grids.md"
+PAIRED_REPORT = "figures/fixedcap_paired.md"
+PAIRED_MATCHED, PAIRED_EXPANDED = "phase2c_paired_union.json", "phase2c_paired_both.json"
 WIDE, FRACTION, PRECHELT, DELAY, NOWMT = (
     f"phase2c_{name}.json" for name in ("widepat", "relonly", "prechelt", "delay", "nowmt_rel")
 )
@@ -452,6 +455,121 @@ def check_fixed_cap_grids(audit: Audit, operating: list[str], grid_report: list[
                    derive(maximum, *matched_savings, operation="maximum fixed-cap savings"))
 
 
+class PairedCap(NamedTuple):
+    cap: Evidence
+    difference: Evidence
+    lower: Evidence
+    upper: Evidence
+    matched_p90: Evidence
+    matched_max: Evidence
+    expanded_p90: Evidence
+    expanded_max: Evidence
+
+
+def check_paired_fixed_caps(audit: Audit) -> None:
+    from experiments.jmlr.fixedcap_paired import markdown
+
+    sources = f"{PAIRED_REPORT} regenerated from {PAIRED_MATCHED} and {PAIRED_EXPANDED}"
+    try:
+        report = (RESULTS / PAIRED_REPORT).read_text(encoding="utf-8")
+        regenerated = markdown(archive(PAIRED_MATCHED), archive(PAIRED_EXPANDED), PAIRED_MATCHED, PAIRED_EXPANDED)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        audit.record(0, "UNMATCHED", f"{sources}: {exc}")
+        return
+    audit.assertion(0, "Paired fixed-cap report matches both replay archives", True, report == regenerated, sources)
+    for replay, original in ((PAIRED_MATCHED, MATCHED), (PAIRED_EXPANDED, EXPANDED)):
+        grid, reference = (key(file, "config", "patience_grid") for file in (replay, original))
+        audit.assertion(0, "Paired replay uses the reported patience grid", True,
+                        bool(grid.value) and grid.value == reference.value, f"{grid.source}, {reference.source}")
+
+    risks = {"Capped validation regret": "Capped regret", "Premature-stop rate": "Premature-stop rate"}
+    points: dict[tuple[str, str], list[PairedCap]] = {}
+    for line_number, line in enumerate(regenerated.splitlines(), 1):
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if cells[0] not in PANELS.values():
+            continue
+        panel, risk, cap, _, _, delta, ci, *tails = cells
+        lower, upper = ci.strip("[]").split(", ")
+        fields = (cap, delta, lower, upper, *tails)
+        evidence = (Evidence(float(value), f"{PAIRED_REPORT}:{line_number}#{field}")
+                    for value, field in zip(fields, PairedCap._fields, strict=True))
+        points.setdefault((panel, risks[risk]), []).append(PairedCap(*evidence))
+
+    confidence_level = re.search(r"Pointwise (\d+)%", regenerated)
+    level = Evidence(int(confidence_level[1]) if confidence_level else None, f"{PAIRED_REPORT}#confidence level")
+    tail_percentile = re.search(r"\| Left P(\d+) \(%\)", regenerated)
+    percentile = Evidence(int(tail_percentile[1]) if tail_percentile else None, f"{PAIRED_REPORT}#tail percentile")
+    tables = [table for table in re.finditer(r"\\begin\{table\}.*?\\end\{table\}", audit.text, re.DOTALL)
+              if r"\label{tab:fixedcap-paired}" in table[0]]
+    audit.assertion(0, "Paired fixed-cap table present once", True, len(tables) == 1, "manuscript table labels")
+    if len(tables) != 1:
+        return
+    table = tables[0]
+    for pattern, fields, label in (
+        (r"^\\caption\{(.+)\}$", [level, percentile], "caption"),
+        (r"^(Panel & .+?)\s*\\\\$", [percentile, percentile], "column headings"),
+    ):
+        match = re.search(pattern, table[0], re.MULTILINE)
+        if match is None:
+            audit.record(table.start(), "UNMATCHED", f"Paired fixed-cap table missing {label}")
+        else:
+            numeric_text = re.sub(r"\bP(?=\d+\b)", " ", match[1])
+            audit.numbers(table.start() + match.start(1), numeric_text, fields, f"tab:fixedcap-paired {label}")
+
+    risk = ""
+    row_counts: Counter[tuple[str, str]] = Counter()
+    for row in re.finditer(r"^([^\n]+?)\s*\\\\$", table[0], re.MULTILINE):
+        if heading := re.search(r"\\textit\{([^}]+)\}", row[1]):
+            risk = heading[1]
+            continue
+        if " & " not in row[1] or row[1].startswith(("Panel &", "&")):
+            continue
+        panel, *cells = row[1].split(" & ")
+        group = (PANELS.get(panel, ""), risk)
+        index = row_counts[group]
+        row_counts[group] += 1
+        expected_rows = points.get(group, [])
+        offset = table.start() + row.start(1) + len(panel) + len(" & ")
+        label = f"tab:fixedcap-paired {panel} {risk} row {index + 1}"
+        if index >= len(expected_rows) or len(cells) != 7:
+            audit.record(offset, "UNMATCHED", f"{label} missing archive row or malformed table row")
+            continue
+        expected = expected_rows[index]
+        columns = [[expected.cap], [expected.difference], [expected.lower, expected.upper],
+                   *([field] for field in expected[4:])]
+        for cell, fields in zip(cells, columns, strict=True):
+            audit.numbers(offset, cell, fields, label)
+            offset += len(cell) + len(" & ")
+    audit.assertion(table.start(), "Paired fixed-cap table has every archived row", True,
+                    row_counts == Counter({group: len(rows) for group, rows in points.items()}), sources)
+
+    lcb = [row for (panel, _risk), rows in points.items() if panel == LC for row in rows]
+    pd1_capped = points.get((PD, "Capped regret"), [])
+    all_rows = [row for rows in points.values() for row in rows]
+    if not lcb or not pd1_capped:
+        audit.record(table.start(), "UNMATCHED", f"Missing LOBO LCBench or LOBO PD1 capped-regret rows in {sources}")
+        return
+    null = Evidence(0, "null savings difference")
+    differences = [row.difference for row in lcb]
+    position = audit.sentence("Across the reported LOBO LCBench caps",
+                              min(differences, key=lambda e: e.value), max(differences, key=lambda e: e.value),
+                              level, null)
+    audit.assertion(position, "Every LOBO LCBench interval is above zero", True,
+                    all(row.lower.value > 0 for row in lcb), sources)
+    audit.sentence("Overall, {n} of {n} pointwise intervals exclude",
+                   Evidence(sum(row.lower.value > 0 or row.upper.value < 0 for row in all_rows), sources),
+                   Evidence(len(all_rows), sources), null)
+    position = audit.sentence("The LOBO PD1 capped-regret intervals include", null,
+                              Evidence(sum(row.lower.value <= 0 <= row.upper.value for row in pd1_capped), sources))
+    audit.assertion(position, "Every LOBO PD1 capped-regret interval includes zero", True,
+                    all(row.lower.value <= 0 <= row.upper.value for row in pd1_capped), sources)
+    pd1 = [row for (panel, _risk), rows in points.items() if panel == PD for row in rows]
+    audit.sentence("Across the paired comparisons, the expanded-grid P90",
+                   max((row.expanded_p90 for row in all_rows), key=lambda e: e.value),
+                   max((row.expanded_max for row in lcb), key=lambda e: e.value),
+                   max((row.expanded_max for row in pd1), key=lambda e: e.value))
+
+
 def check_matched_count(audit: Audit, fraction_grid: Evidence) -> None:
     grid = key(MATCHED, "config", "patience_grid")
     settings = grid.value or []
@@ -851,6 +969,7 @@ def main() -> int:
     grid_report = (RESULTS / GRID_OPERATING).read_text(encoding="utf-8").splitlines()
     check_tables(audit, operating)
     check_fixed_cap_grids(audit, operating, grid_report)
+    check_paired_fixed_caps(audit)
     check_prose(audit, operating)
     # Check for additional numbers in the audited prose, including after line wrapping.
     sections = (
@@ -870,4 +989,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if not __package__:
+        sys.path.insert(0, str(ROOT))
     raise SystemExit(main())
