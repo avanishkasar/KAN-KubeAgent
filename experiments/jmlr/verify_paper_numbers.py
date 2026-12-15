@@ -13,7 +13,6 @@ from pathlib import Path
 from statistics import mean
 from typing import Any, NamedTuple
 
-
 ROOT = Path(__file__).resolve().parents[2]
 PAPER = ROOT / "paper/tmlr/main.tex"
 RESULTS = ROOT / "experiments/results/jmlr"
@@ -53,7 +52,7 @@ FIXED, KAN_VETO, RIDGE_VETO = "Patience + fixed delay", "Patience + KAN veto", "
 OPERATING_POLICIES = ((EXPANDED, PAT), (EXPANDED, KAN), (DELAY, KAN_VETO), (DELAY, RIDGE_VETO), (DELAY, FIXED))
 ALPHA = 0.05  # Same cutoff as the star convention in figures_v2.py.
 WORDS = {word: str(i) for i, word in enumerate(
-    "zero one two three four five six seven eight nine ten".split()
+    ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 )}
 NUMBER = re.compile(r"(?<!\w)(?:[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|"
                     + "|".join(WORDS) + r")(?!\w)", re.IGNORECASE)
@@ -466,7 +465,31 @@ class PairedCap(NamedTuple):
     expanded_max: Evidence
 
 
-def check_paired_fixed_caps(audit: Audit) -> None:
+def paired_risk_evidence(panel: str, risk: str, index: int, cap: Evidence) -> list[Evidence]:
+    from experiments.jmlr.fixedcap_paired import paired_risk_stats
+    from experiments.jmlr.operating_points import FIXED_CAP_KEY
+
+    left, right = (key(file, "panels", panel, FIXED_CAP_KEY, risk, index)
+                   for file in (PAIRED_MATCHED, PAIRED_EXPANDED))
+    setting = key(RISK_CONFIG, "config", "val_regret_clip_pct" if risk == CAPPED
+                  else "premature_regret_threshold_pct")
+    sources = (left, right, setting)
+    try:
+        if (setting.value is None or
+                any(f"{point.value['source_cap_pct']:.2f}" != f"{cap.value:.2f}" for point in (left, right))):
+            raise ValueError("Missing risk definition or mismatched source caps")
+        risks = paired_risk_stats(left.value["workloads"], right.value["workloads"],
+                                  clip_pct=setting.value if risk == CAPPED else None,
+                                  threshold_pct=setting.value if risk == PREMATURE else None)
+    except (KeyError, TypeError, ValueError):
+        risks = (None,) * 4
+    return [derive(value, *sources, operation=label) for value, label in zip(
+        risks, ("matched realized risk", "expanded realized risk", "paired risk lower", "paired risk upper"),
+        strict=True,
+    )]
+
+
+def check_paired_fixed_caps(audit: Audit, grid_report: list[str]) -> None:
     from experiments.jmlr.fixedcap_paired import markdown
 
     sources = f"{PAIRED_REPORT} regenerated from {PAIRED_MATCHED} and {PAIRED_EXPANDED}"
@@ -531,15 +554,25 @@ def check_paired_fixed_caps(audit: Audit) -> None:
         expected_rows = points.get(group, [])
         offset = table.start() + row.start(1) + len(panel) + len(" & ")
         label = f"tab:fixedcap-paired {panel} {risk} row {index + 1}"
-        if index >= len(expected_rows) or len(cells) != 7:
+        if index >= len(expected_rows) or len(cells) != 9:
             audit.record(offset, "UNMATCHED", f"{label} missing archive row or malformed table row")
             continue
         expected = expected_rows[index]
+        realized = paired_risk_evidence(group[0], RISK_LABELS[risk], index, expected.cap)
         columns = [[expected.cap], [expected.difference], [expected.lower, expected.upper],
-                   *([field] for field in expected[4:])]
+                   realized[:2], realized[2:], *([field] for field in expected[4:])]
         for cell, fields in zip(cells, columns, strict=True):
             audit.numbers(offset, cell, fields, label)
             offset += len(cell) + len(" & ")
+        for method, observed in zip(("matched-count", "expanded"), realized[:2], strict=True):
+            report_rows = operating_rows(grid_report, panel, risk).get(f"{PAT} ({method})", [])
+            matching = [(line, values) for line, values in report_rows if float(values[2]) == expected.cap.value]
+            if len(matching) == 1 and observed.value is not None:
+                line, values = matching[0]
+                audit.assertion(offset, f"{label} {method} risk agrees with operating points", True,
+                                f"{observed.value:.3f}" == values[5], f"{observed.source}, {GRID_OPERATING}:{line}")
+            else:
+                audit.record(offset, "UNMATCHED", f"{label} missing {method} risk in both sources")
     audit.assertion(table.start(), "Paired fixed-cap table has every archived row", True,
                     row_counts == Counter({group: len(rows) for group, rows in points.items()}), sources)
 
@@ -559,7 +592,7 @@ def check_paired_fixed_caps(audit: Audit) -> None:
     audit.sentence("Overall, {n} of {n} pointwise intervals exclude",
                    Evidence(sum(row.lower.value > 0 or row.upper.value < 0 for row in all_rows), sources),
                    Evidence(len(all_rows), sources), null)
-    position = audit.sentence("The LOBO PD1 capped-regret intervals include", null,
+    position = audit.sentence("The LOBO PD1 capped-regret savings intervals include", null,
                               Evidence(sum(row.lower.value <= 0 <= row.upper.value for row in pd1_capped), sources))
     audit.assertion(position, "Every LOBO PD1 capped-regret interval includes zero", True,
                     all(row.lower.value <= 0 <= row.upper.value for row in pd1_capped), sources)
@@ -568,6 +601,24 @@ def check_paired_fixed_caps(audit: Audit) -> None:
                    max((row.expanded_p90 for row in all_rows), key=lambda e: e.value),
                    max((row.expanded_max for row in lcb), key=lambda e: e.value),
                    max((row.expanded_max for row in pd1), key=lambda e: e.value))
+    lcb_first = lcb[0]
+    realized = paired_risk_evidence(LC, CAPPED, 0, lcb_first.cap)
+    lcb_grid = operating_rows(grid_report, "LOBO LCBench", "Capped regret")
+    savings = []
+    for method in ("expanded", "matched-count"):
+        matches = [(line, row[4]) for line, row in lcb_grid.get(f"{PAT} ({method})", [])
+                   if float(row[2]) == lcb_first.cap.value]
+        line, saved = matches[0] if len(matches) == 1 else (0, None)
+        savings.append(Evidence(saved, f"{GRID_OPERATING}:{line}#{method} savings"))
+    audit.sentence(r"At the {n}\% LOBO LCBench capped-regret source cap",
+                   lcb_first.cap, savings[0], realized[1], savings[1], realized[0])
+    pd1_caps = points.get((PD, "Premature-stop rate"), [])
+    pd1_risks = [paired_risk_evidence(PD, PREMATURE, i, row.cap)[1] for i, row in enumerate(pd1_caps)]
+    position = audit.sentence("On LOBO PD1, expanded-grid patience exceeds every displayed premature-stop cap")
+    audit.assertion(position, "Every displayed LOBO PD1 premature-stop cap is exceeded", True,
+                    all(risk.value > row.cap.value for risk, row in zip(pd1_risks, pd1_caps, strict=True))
+                    if pd1_caps and all(risk.value is not None for risk in pd1_risks) else None,
+                    ", ".join(s.source for s in pd1_risks))
 
 
 def check_matched_count(audit: Audit, fraction_grid: Evidence) -> None:
@@ -626,7 +677,7 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     wmt_p = [holm(NOWMT, LC, r, KAN_VETO) for r in RISKS]
     own_veto = [difference(DELAY, OWN, r, KAN_VETO) for r in (MEAN, PREMATURE)]
 
-    write("We replay stopping on", derive(sum(w["curves"] for w in workloads), cohorts, operation="sum workload curves"),
+    write("we replay stopping on", derive(sum(w["curves"] for w in workloads), cohorts, operation="sum workload curves"),
           derive(len(workloads), cohorts, operation="count workloads"))
     write("Capped regret averages validation regret capped at", *definitions)
     write("The per-curve clipping limit is", definitions[0])
@@ -734,7 +785,7 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     if frontier_caption:
         audit.numbers(frontier_caption.start(1), frontier_caption[1], [*definitions, feature_count], "frontier caption")
 
-    write("We replay {n} control grids", Evidence(len((WIDE, FRACTION)), f"count({WIDE}, {FRACTION})"), folds(WIDE))
+    write("We replay {n} exploratory control grids", Evidence(len((WIDE, FRACTION)), f"count({WIDE}, {FRACTION})"), folds(WIDE))
     epochs = [counts[0], epoch_max.value, *(k for k in counts if k > epoch_max.value)]
     write("The wide absolute-count grid extends counts", *(derive(k, grid, operation="ordered distinct counts") for k in epochs))
     fractions = key(FRACTION, "config", "patience_grid")
@@ -879,6 +930,10 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     write("We test strip lengths of",
           *(derive(k, candidates, operation="absolute UP strip length") for k in strips if k >= 1),
           *(derive(100 * k, candidates, operation="UP strip percent") for k in strips if k < 1))
+    strip_rule = key(PRECHELT, "config", "prechelt", "strip_length")
+    minimum = re.search(r"max\((\d+), round\(", strip_rule.value or "")
+    write("For fractional lengths, UP rounds",
+          derive(minimum[1] if minimum else None, strip_rule, operation="fractional strip minimum"))
     check_signs(audit, "with Holm-significant deficits in the LOBO LCBench, pooled, LOBO PD1, LOWO PD1, and LOWO LCBench panels", PRECHELT,
                 [(p, CAPPED, GL_UP, p in {LC, POOL, PD, "lowo/pd1", "lowo/lcbench"}) for p in PANELS.values()])
     check_signs(audit, "Differences on both reported risks are nonsignificant", PRECHELT,
@@ -969,7 +1024,7 @@ def main() -> int:
     grid_report = (RESULTS / GRID_OPERATING).read_text(encoding="utf-8").splitlines()
     check_tables(audit, operating)
     check_fixed_cap_grids(audit, operating, grid_report)
-    check_paired_fixed_caps(audit)
+    check_paired_fixed_caps(audit, grid_report)
     check_prose(audit, operating)
     # Check for additional numbers in the audited prose, including after line wrapping.
     sections = (

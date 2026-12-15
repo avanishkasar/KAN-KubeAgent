@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TypedDict
 
 import numpy as np
+from numpy.typing import NDArray
 
 from experiments.jmlr.operating_points import FIXED_CAP_KEY, RISKS
 
@@ -26,6 +27,10 @@ class Workload(TypedDict):
 class Point(TypedDict):
     source_cap_pct: float
     workloads: dict[str, Workload]
+
+
+def workload_draws(count: int) -> NDArray[np.int64]:
+    return np.random.default_rng(SEED).multinomial(count, np.full(count, 1 / count), size=N_DRAWS)
 
 
 def paired_stats(
@@ -51,7 +56,7 @@ def paired_stats(
         right_regrets.extend(v for v in b_regrets.values() if v is not None and isfinite(v))
 
     n = len(counts)
-    draws = np.random.default_rng(SEED).multinomial(n, np.full(n, 1 / n), size=N_DRAWS)
+    draws = workload_draws(n)
     lo, hi = np.percentile((draws @ differences) / (draws @ counts), [2.5, 97.5])
 
     def tail(regrets: list[float]) -> tuple[float, float]:
@@ -59,6 +64,37 @@ def paired_stats(
 
     return (n, sum(counts), sum(differences) / sum(counts), float(lo), float(hi),
             tail(left_regrets), tail(right_regrets))
+
+
+def paired_risk_stats(
+    left: dict[str, Workload], right: dict[str, Workload], *, clip_pct: float | None = None,
+    threshold_pct: float | None = None,
+) -> tuple[float, float, float, float]:
+    """Return the two realized risks and a paired interval for right minus left risk."""
+    if (clip_pct is None) == (threshold_pct is None):
+        raise ValueError("Specify exactly one regret clip or premature-stop threshold")
+    if not left or left.keys() != right.keys():
+        raise ValueError("Expected identical, nonempty target workload sets")
+
+    counts = []
+    totals = []
+    for name in sorted(left):
+        a, b = left[name]["val_regret_pct"], right[name]["val_regret_pct"]
+        if not a or a.keys() != b.keys():
+            raise ValueError(f"Curve IDs differ or are empty for {name}")
+        regrets = np.asarray([list(values.values()) for values in (a, b)], dtype=float)
+        if not np.isfinite(regrets).all():
+            raise ValueError(f"Missing finite regret for {name}")
+        risk = np.minimum(regrets, clip_pct) if clip_pct is not None else 100 * (regrets > threshold_pct)
+        counts.append(len(a))
+        totals.append(risk.sum(axis=1))
+
+    sums = np.asarray(totals)
+    left_risk, right_risk = sums.sum(axis=0) / sum(counts)
+    draws = workload_draws(len(counts))
+    contrasts = (draws @ (sums[:, 1] - sums[:, 0])) / (draws @ counts)
+    lo, hi = np.percentile(contrasts, [2.5, 97.5])
+    return float(left_risk), float(right_risk), float(lo), float(hi)
 
 
 def index_points(points: list[Point]) -> dict[float, dict[str, Workload]]:
@@ -78,14 +114,18 @@ def markdown(left: dict, right: dict, left_name: str, right_name: str) -> str:
         "# Paired patience-grid comparisons at fixed source caps",
         "",
         f"Left archive: `{left_name}`. Right archive: `{right_name}`.",
-        "Savings differences are right minus left in percentage points. Point estimates "
-        "weight workloads by their evaluable curve counts. Pointwise 95% percentile "
-        f"intervals use {N_DRAWS:,} paired workload resamples with replacement (seed {SEED}), "
-        "conditional on source-selected policies with full-budget fallback. Regret tails "
-        "use finite per-curve uncapped validation regret in percent.",
+        (
+            "Savings differences are right minus left in percentage points. Point estimates "
+            "weight workloads by their evaluable curve counts. Pointwise 95% percentile "
+            f"intervals use {N_DRAWS:,} paired workload resamples with replacement (seed {SEED}), "
+            "conditional on source-selected policies with full-budget fallback. Regret tails "
+            "use finite per-curve uncapped validation regret in percent."
+        ),
         "",
-        "| Panel | Calibration risk | Source cap (%) | Workloads | Curves | Savings difference (pp) "
-        "| 95% CI (pp) | Left P90 (%) | Left max (%) | Right P90 (%) | Right max (%) |",
+        (
+            "| Panel | Calibration risk | Source cap (%) | Workloads | Curves | Savings difference (pp) "
+            "| 95% CI (pp) | Left P90 (%) | Left max (%) | Right P90 (%) | Right max (%) |"
+        ),
         "|" + "---|" * 11,
     ]
     for panel in sorted(a_panels):
@@ -123,6 +163,9 @@ def self_check() -> None:
     assert np.allclose(stats[6], (14.0, 20.0))
     assert paired_stats(left, left)[2:5] == (0.0, 0.0, 0.0)
     assert paired_stats(dict(reversed(list(left.items()))), right) == stats
+    assert np.allclose(paired_risk_stats(left, right, clip_pct=10), (0.0, 2.5, 0.0, 10 / 3))
+    assert np.allclose(paired_risk_stats(left, right, threshold_pct=2), (0.0, 25.0, 0.0, 100 / 3))
+    assert paired_risk_stats(left, right, threshold_pct=20) == (0.0, 0.0, 0.0, 0.0)
 
 
 def main() -> None:
