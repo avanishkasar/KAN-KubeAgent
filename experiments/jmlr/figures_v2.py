@@ -30,7 +30,7 @@ TABLE_POLICIES = (
     (VETO, KAN_VETO, KAN_VETO),
 )
 FRONTIER_POLICIES = (
-    (EPOCH, PAT, "Patience epoch grid", "#4a4a4a", "--"),
+    (EPOCH, PAT, "Absolute-count patience", "#4a4a4a", "--"),
     (VETO, PAT, "Patience expanded grid", "#4a4a4a", "-"),
     (EXPANDED, KAN, "KAN 4-feature", "#1f6fb4", "-"),
     (EXTRA, KAN, "KAN 7-feature", "#d07a1f", "--"),

@@ -57,6 +57,9 @@ DELAYS = (0.05, 0.1, 0.2, 0.4)
 FIXED_DELAY = "Patience + fixed delay"
 RIDGE_VETO = "Patience + ridge veto"
 KAN_VETO = "Patience + KAN veto"
+# round(f*T) for f in the fraction grid and every archived horizon T (computed from the data, 12-15)
+UNION = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 24, 25, 26, 30, 32, 38, 40, 50,
+         60, 63, 71, 75, 80, 100, 125, 126, 141, 150, 200, 212, 250, 283, 354, 424, 566, 707)
 WIDE = (25, 30, 40, 50, 60, 80, 100, 150, 200, 300, 500, 700)  # epochs; max ~0.5 x longest PD1 budget
 PanelFold = tuple[str, tuple[str, ...], tuple[str, ...]]
 
@@ -473,9 +476,9 @@ def main() -> None:
     ap.add_argument("--output", type=Path, help="JSON output path (defaults to phase2c.json or phase2c_prechelt.json)")
     ap.add_argument("--exclude", default="", help="Comma-separated workload names to drop entirely, e.g. pd1/translate_wmt__xformer_translate__64")
     ap.add_argument("--crossfit", type=int, default=0, help="K>0: source scores out-of-fold over K groups of source workloads")
-    ap.add_argument("--patience-grid", choices=("abs", "both", "wide", "rel", "fixed10"), default="abs",
+    ap.add_argument("--patience-grid", choices=("abs", "both", "wide", "rel", "fixed10", "union"), default="abs",
                     help="abs: 1-20 epochs x min_delta; both: plus 5-50%% of each run's budget x min_delta; "
-                         "wide: 1-20 plus 25-700 epochs (same max reach as 'both'); rel: budget fractions only; fixed10: the single untuned 10%%-of-budget rule")
+                         "wide: 1-20 plus 25-700 epochs (same max reach as 'both'); rel: budget fractions only; fixed10: the single untuned 10%%-of-budget rule; union: absolute counts = every count the fraction grid induces on any archived horizon")
     ap.add_argument("--veto", action="store_true", help="add patience+gate-veto policies (ridge; KAN seed-mean score)")
     ap.add_argument("--delay-control", action="store_true", help="add score-free fixed delays after patience (requires --veto)")
     ap.add_argument("--prechelt", action="store_true", help="add the source-calibrated Prechelt GL/UP baseline")
@@ -492,6 +495,8 @@ def main() -> None:
         L.PATIENCE[:] = list(REL)
     elif args.patience_grid == "fixed10":
         L.PATIENCE[:] = [(0.1, 0.0)]  # prior-work precedent: patience = 10% of budget, no tuning
+    elif args.patience_grid == "union":
+        L.PATIENCE[:] = list(itertools.product(UNION, (0.0, 0.001, 0.005, 0.01, 0.02)))
     elif args.patience_grid == "wide":
         L.PATIENCE[:] = list(L.PATIENCE) + list(itertools.product(WIDE, (0.0, 0.001, 0.005, 0.01, 0.02)))
     if args.workers > 3:

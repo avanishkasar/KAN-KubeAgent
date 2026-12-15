@@ -21,6 +21,8 @@ WIDE, FRACTION, PRECHELT, DELAY, NOWMT = (
     f"phase2c_{name}.json" for name in ("widepat", "relonly", "prechelt", "delay", "nowmt_rel")
 )
 EPOCH = "phase2c_cf3_points.json"
+ABSOLUTE = "phase2c.json"
+MATCHED = "phase2c_union.json"
 FIXED10 = "phase2c_fixed10.json"
 LCPFN = "phase2c_lcpfn.json"
 LCPFN_REL = "phase2c_lcpfn_rel.json"
@@ -200,8 +202,8 @@ def control_fields(table: str, panel: str, column: int, risk: str) -> list[tuple
         percent = derive(None if usage.value is None else 100 * mean(usage.value), usage, operation="100 × mean")
         return [*fields, (percent, None)]
     if table == "controls":
-        file = (EPOCH, WIDE, FRACTION, EXPANDED, WIDE, FRACTION)[column]
-        if column >= 4:
+        file = (ABSOLUTE, WIDE, MATCHED, FRACTION, EXPANDED, WIDE, FRACTION)[column]
+        if column >= 5:
             return [(difference(file, panel, risk), holm(file, panel, risk, KAN))]
         return [(policy(file, panel, risk, PAT, "area"), None)]
     if column == 1:
@@ -246,7 +248,7 @@ def check_tables(audit: Audit, operating: list[str]) -> None:
                 if name != "prechelt" and risk_label not in RISK_LABELS:
                     audit.record(match.start() + row.start(), "UNMATCHED", f"tab:{name} missing risk heading")
                     continue
-                columns = {"controls": 6, "delay-control": 3, "prechelt": 2}[name]
+                columns = {"controls": 7, "delay-control": 3, "prechelt": 2}[name]
                 if len(cells) != columns + 1:
                     audit.record(match.start() + row.start(), "UNMATCHED", f"tab:{name} {panel_label} expected {columns} data cells")
                 for column, cell in enumerate(cells[1:columns + 1]):
@@ -378,6 +380,50 @@ def check_signs(audit: Audit, phrase: str, file: str, contrasts: list[tuple[str,
 LC, PD, OWN, POOL = "lobo/lcbench", "lobo/pd1", "lobo/own_v2", "pooled"
 
 
+def check_matched_count(audit: Audit, fraction_grid: Evidence) -> None:
+    grid = key(MATCHED, "config", "patience_grid")
+    settings = grid.value or []
+    count = derive(len({k for k, _ in settings}), grid, operation="count distinct absolute counts")
+    definition = audit.sentence("The matched-count grid includes", count)
+    audit.assertion(definition, "matched-count and fraction-only delta sets agree", True,
+                    {d for _, d in settings} == {d for _, d in fraction_grid.value},
+                    f"{grid.source}, {fraction_grid.source}")
+
+    files = (MATCHED, FRACTION, EXPANDED, ABSOLUTE)
+    areas = {
+        (panel, risk): [policy(file, panel, risk, PAT, "area") for file in files]
+        for panel in PANELS.values() for risk in RISKS
+    }
+    example = audit.sentence("On LOBO LCBench, matched-count patience yields",
+                             *(areas[LC, risk][index] for index in (0, 1, 3) for risk in RISKS))
+    recovery = audit.sentence("It recovers less than half the fraction-only gain")
+    nb201 = audit.sentence("On LOBO NAS-Bench-201, the matched-count grid ties")
+    lowo = audit.sentence("It slightly exceeds expanded-grid patience")
+
+    for (panel, risk), evidence in areas.items():
+        source = ", ".join(f"{area.source} = {area.value}" for area in evidence)
+        if any(area.value is None or not isfinite(area.value) for area in evidence):
+            audit.record(example, "UNMATCHED", f"missing primary area for {panel} ({risk}) -> {source}")
+            continue
+        matched, fraction, expanded, absolute = (area.value for area in evidence)
+        label = f"{panel} ({risk})"
+        if (panel.startswith("lobo/") and panel != "lobo/nb201") or panel == POOL:
+            audit.assertion(example, f"{label} matched-count area below fraction-only and expanded", True,
+                            matched < min(fraction, expanded), source)
+        if panel == LC:
+            audit.assertion(example, f"{label} fraction-only and expanded areas agree", True,
+                            fraction == expanded, source)
+        if panel in (OWN, PD, "lowo/pd1", POOL):
+            audit.assertion(recovery, f"{label} recovers less than half the fraction-only gain", True,
+                            matched - absolute < (fraction - absolute) / 2, source)
+        if panel == "lobo/nb201":
+            ties = matched == absolute if risk == CAPPED else matched == fraction == expanded == absolute
+            audit.assertion(nb201, f"{label} matched-count area ties stated grids", True, ties, source)
+        if panel in ("lowo/lcbench", "lowo/own_v2"):
+            comparison = matched == expanded if (panel, risk) == ("lowo/own_v2", PREMATURE) else matched > expanded
+            audit.assertion(lowo, f"{label} matched-count comparison with expanded", True, comparison, source)
+
+
 def check_prose(audit: Audit, operating: list[str]) -> None:
     write = audit.sentence
     cohorts = key(COHORT, "benchmarks")
@@ -395,14 +441,15 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     write("Capped regret averages validation regret capped at", *definitions)
     extra_features = key(EXTRA, "config", "features")
     extra_count = derive(len(extra_features.value), extra_features, operation="len")
-    for start in ("On leave-one-benchmark-out (LOBO) LCBench", "On mean regret, the"):
-        write(start, extra_count, difference(EXTRA, LC, MEAN))
-    write("On PD1, the {n}-feature Kolmogorov", extra_count)
+    write("On secondary mean regret, the", extra_count, difference(EXTRA, LC, MEAN),
+          policy(EXTRA, LC, MEAN, PAT, "area"))
+    write("On PD1, the {n}-feature KAN has", extra_count)
     cluster_counts = [derive(len(cohorts.value[cohort]), key(COHORT, "benchmarks", cohort), operation="count workloads")
                       for cohort in ("own_v2", "nb201")]
     write("Intervals and significance stars", *cluster_counts)
     write("On LOBO own v2, the KAN veto changes", *own_veto, cluster_counts[0])
     write("Analysis of the original", feature_count)
+    write(r"Table~\ref{tab:main} summarizes", feature_count)
     check_signs(audit, "has nonsignificant capped-regret and premature-stop deficits", "phase2c_extra.json",
                 [(p, r, KAN, False) for p in (PD, "lowo/pd1") for r in RISKS])
     check_signs(audit, "points, both significant", DELAY,
@@ -485,21 +532,41 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     epochs = [counts[0], epoch_max.value, *(k for k in counts if k > epoch_max.value)]
     write("The wide absolute-count grid extends counts", *(derive(k, grid, operation="ordered distinct counts") for k in epochs))
     fractions = key(FRACTION, "config", "patience_grid")
+    check_matched_count(audit, fractions)
     write("The fraction-only grid uses", derive(len({k for k, _ in fractions.value}), fractions, operation="count distinct fractions"))
     write("Both controls pair each setting", *(derive(round(100 * d, 6), grid, fractions, operation="ordered distinct deltas as percent")
                                              for d in sorted({d for _, d in grid.value})))
     write("On LOBO LCBench, widening the absolute grid", *(policy(f, LC, r, PAT, "area") for f in (EPOCH, WIDE) for r in RISKS))
     area_pairs = [[(policy(FRACTION, p, r, PAT, "area"), policy(EXPANDED, p, r, PAT, "area"))
                    for r in RISKS] for p in PANELS.values()]
-    matched_panels = sum(all(a.value is not None and a.value == b.value for a, b in panel) for panel in area_pairs)
-    write("The fraction-only grid reaches", *(policy(FRACTION, LC, r, PAT, "area") for r in RISKS),
-          derive(matched_panels, *(s for panel in area_pairs for pair in panel for s in pair), operation="count matching panels"),
-          derive(len(archive(EXPANDED)["panels"]), key(EXPANDED, "panels"), operation="count panels"))
+    exact_matches = sum(all(a.value is not None and a.value == b.value for a, b in panel) for panel in area_pairs)
+    displayed_matches = sum(all(a.value is not None and b.value is not None and f"{a.value:.1f}" == f"{b.value:.1f}"
+                                for a, b in panel) for panel in area_pairs)
+    matching_areas = derive(displayed_matches, *(s for panel in area_pairs for pair in panel for s in pair),
+                            operation="count panels with equal displayed areas")
+    overlap = derive(len(archive(FRACTION)["panels"].keys() & archive(EXPANDED)["panels"].keys()),
+                     key(FRACTION, "panels"), key(EXPANDED, "panels"), operation="count overlapping panels")
+    write("The fraction-only grid reaches", *(policy(FRACTION, LC, r, PAT, "area") for r in RISKS))
+    position = write("Fraction-only and expanded-grid patience had the same displayed areas on both primary risks in",
+                     matching_areas, overlap)
+    audit.assertion(position, "equal areas before and after rounding", True, exact_matches == displayed_matches,
+                    f"{FRACTION}, {EXPANDED}: {exact_matches} exact and {displayed_matches} displayed matches")
+    write("In {n} of {n} overlapping panels", matching_areas, overlap)
     for start, panel, risks in (("On LOWO own v2, fraction-only", "lowo/own_v2", RISKS),
                                ("On LOWO LCBench its areas", "lowo/lcbench", RISKS),
                                ):
         write(start, *(policy(f, panel, r, PAT, "area") for f in (FRACTION, EXPANDED) for r in risks))
     write("On LOBO PD1, adding", *(policy(f, PD, TEST_DROP, PAT, "area") for f in (EXPANDED, FRACTION)))
+    pd1_conversion = key(COHORT, "conversion", "pd1", "datasets")
+    pd1_coverage = [w["complete_test_accuracy_curves"] for w in pd1_conversion.value.values()]
+    covered_pd1_curves = derive(sum(pd1_coverage), pd1_conversion, operation="sum curves with complete test accuracy")
+    write("This descriptive grid comparison uses", covered_pd1_curves)
+    write("The divergent trials account for",
+          derive(sum(w["excluded_incomplete_status"] for w in pd1_conversion.value.values()), pd1_conversion,
+                 operation="sum divergent trials"),
+          derive(sum(w["source_trials"] for w in pd1_conversion.value.values()), pd1_conversion,
+                 operation="sum source trials"),
+          derive(len(pd1_coverage), pd1_conversion, operation="count retained workloads"))
     fixed_max = [derive(max(policy(FIXED10, p, r, PAT, "area").value for p in PANELS.values()),
                         *(policy(FIXED10, p, r, PAT, "area") for p in PANELS.values()), operation="max area over panels")
                  for r in RISKS]
@@ -512,9 +579,9 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
           *(policy(FIXED10, LC, r, PAT, "area") for r in RISKS), *fixed_max,
           *(policy(EXPANDED, "lowo/lcbench", r, PAT, "area") for r in RISKS))
     headline_runs = (EXPANDED, EXTRA, PRECHELT, FIVE_FOLD, NOWMT, VETO, DELAY, LCPFN_REL)
-    for phrase in ("No standalone learned score (KAN, ridge, EBM, or LC-PFN) or adapted Prechelt rule significantly beats",
-                   "no standalone learned score (KAN, ridge, EBM, or LC-PFN) has a Holm-significant advantage",
-                   "no standalone learned score (KAN, ridge, EBM, or LC-PFN) or adapted Prechelt rule significantly beats expanded-grid patience in any panel"):
+    for phrase in ("No tested standalone hindsight score from a Kolmogorov",
+                   "no tested standalone hindsight score has a Holm-significant advantage",
+                   "No tested standalone hindsight score showed a Holm-significant primary-risk advantage"):
         position = audit.sentence(phrase)
         if not position:
             continue
@@ -536,7 +603,7 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     rel_panels = list(archive(LCPFN_REL)["panels"])
     both_worse = sum(all(difference(LCPFN_REL, pn, r, lcpfn).value < 0 and significant(holm(LCPFN_REL, pn, r, lcpfn)) for r in RISKS)
                      for pn in rel_panels)
-    write("Against expanded-grid patience, LC-PFN has no significant gain",
+    write("Against expanded-grid patience, this LC-PFN adaptation has no Holm-significant gain",
           derive(both_worse, key(LCPFN_REL, "panels"), operation="panels with both primary risks significantly worse"),
           derive(len(rel_panels), key(LCPFN_REL, "panels"), operation="count panels"))
     gains = [(pn, r) for pn in rel_panels for r in (*RISKS, MEAN, TEST_DROP)
@@ -548,22 +615,22 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     check_signs(audit, "mean-regret area points on LOBO LCBench, where patience", LCPFN_REL, [(LC, MEAN, lcpfn, True)])
     fx = "Fixed-fraction stop"
     fractions = key(BUDGETSTOP, "config", "fractions")
-    write("It stops every run, regardless of validation values, at evaluation", *(derive(q, fractions, operation="stop fraction") for q in fractions.value))
+    write("It stops at evaluation", *(derive(q, fractions, operation="stop fraction") for q in fractions.value))
     fx_panels = list(archive(BUDGETSTOP)["panels"])
     fx_worse = sum(all(difference(BUDGETSTOP, pn, r, fx).value < 0 and significant(holm(BUDGETSTOP, pn, r, fx)) for r in RISKS)
                    for pn in fx_panels)
     write("Fixed-fraction stopping trails expanded-grid patience",
           derive(fx_worse, key(BUDGETSTOP, "panels"), operation="panels with both primary risks significantly worse"),
           derive(len(fx_panels), key(BUDGETSTOP, "panels"), operation="count panels"))
-    check_signs(audit, "on LOBO NAS-Bench-201 neither difference is significant", BUDGETSTOP,
+    check_signs(audit, "On LOBO NAS-Bench-201 neither difference is significant", BUDGETSTOP,
                 [("lobo/nb201", r, fx, False) for r in RISKS])
     write("On LOBO LCBench its capped-regret and premature-stop frontier areas are",
           *(policy(BUDGETSTOP, LC, r, m, "area") for m in (fx, PAT) for r in RISKS))
     gc = "Patience at gate checks"
     write("On LOBO LCBench this timing change alone raises", difference(CADENCE, LC, PREMATURE, gc),
           derive(-difference(CADENCE, LC, CAPPED, gc).value, difference(CADENCE, LC, CAPPED, gc), operation="negate"))
-    check_signs(audit, "points, both significant. The KAN veto's premature-stop gain", CADENCE, [(LC, r, gc, True) for r in RISKS])
-    write("The KAN veto's premature-stop gain of", difference(DELAY, LC, PREMATURE, KAN_VETO), difference(DELAY, LC, CAPPED, KAN_VETO))
+    check_signs(audit, "points, both significant against patience", CADENCE, [(LC, r, gc, True) for r in RISKS])
+    write("The KAN veto's premature-stop gain was", difference(DELAY, LC, PREMATURE, KAN_VETO), difference(DELAY, LC, CAPPED, KAN_VETO))
     others = [difference(CADENCE, pn, r, gc) for pn in archive(CADENCE)["panels"] if pn != LC for r in RISKS]
     write("Elsewhere, gate-check timing changes patience by at most",
           derive(max(abs(e.value) for e in others), *others, operation="max abs difference outside LOBO LCBench"))
@@ -666,6 +733,10 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     decision_points = {name: w["curves"] * sum(len(range(first.value, n, every.value)) for n in w["evaluations"])
                        for name, w in pd1.value.items()}
     wmt = key(NOWMT, "config", "excluded_workloads", 0)
+    lcb_source_points = sum(w["curves"] * sum(len(range(first.value, n, every.value)) for n in w["evaluations"])
+                            for cohort, runs in cohorts.value.items() if cohort != "lcbench" for w in runs.values())
+    write("WMT supplies about", derive(100 * decision_points[wmt.value] / lcb_source_points, cohorts, wmt, first, every,
+                                       operation="WMT share of scheduled LOBO LCBench source checks (%)"))
     write("WMT accounts for about", derive(100 * decision_points[wmt.value] / sum(decision_points.values()), pd1, wmt, first, every,
                                          operation="WMT share of scheduled PD1 checks (%)"))
     for start, p in (("Removing WMT in the earlier", PD), ("The same exclusion moved", LC)):
@@ -679,7 +750,7 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     check_signs(audit, "all significant. The premature-stop differences", NOWMT, [(p, CAPPED, KAN, True) for p in wmt_panels])
     write("The premature-stop differences were", *(difference(NOWMT, p, PREMATURE) for p in wmt_panels))
     check_signs(audit, "significant only in the pooled and LCBench panels", NOWMT, [(p, PREMATURE, KAN, p in (POOL, LC)) for p in wmt_panels])
-    write("On LOBO LCBench, the KAN veto gains are", *before_wmt, *after_wmt, *wmt_p)
+    write("On LOBO LCBench, the KAN veto gains decreased from", *before_wmt, *after_wmt, *wmt_p)
 
 
 def main() -> int:
