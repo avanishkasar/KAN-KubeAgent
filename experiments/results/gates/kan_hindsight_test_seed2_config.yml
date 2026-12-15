@@ -1,7 +1,7 @@
 affine_trainable: false
 auto_save: true
 base_fun_name: silu
-ckpt_path: /home/user/KAN-KubeAgent/kan_gate/checkpoints/_tmp
+ckpt_path: /home/user/KAN-Agent/kan_gate/checkpoints/_tmp
 device: cpu
 grid: 5
 grid_eps: 0.02

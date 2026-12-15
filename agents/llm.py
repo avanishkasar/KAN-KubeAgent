@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import os
 
-SYSTEM_PROMPT = """You are the Supervisor agent for KAN-KubeAgent, a system that \
+SYSTEM_PROMPT = """You are the Supervisor agent for KAN-Agent, a system that \
 watches a Kubeflow TrainJob's fine-tuning run and proposes control actions.
 
 You will be given the current training features (loss plateau score, \

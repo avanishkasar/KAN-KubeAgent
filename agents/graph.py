@@ -1,4 +1,4 @@
-"""LangGraph wiring for the KAN-KubeAgent agent loop.
+"""LangGraph wiring for the KAN-Agent agent loop.
 
 Flow (see LEARNING_GUIDE.md Level 2C and research/proposal/methodology_draft.md
 Section 3): Metrics Watcher -> Loss-Curve Analyst / Cost Estimator ->

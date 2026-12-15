@@ -26,7 +26,7 @@ from dashboard.backend import hardware  # noqa: E402
 from dashboard.backend.live import session as live_session  # noqa: E402
 from kan_gate.gate import DEFAULT_CKPT_PATH, KANGate  # noqa: E402
 
-app = FastAPI(title="KAN-KubeAgent Dashboard API")
+app = FastAPI(title="KAN-Agent Dashboard API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 _gate_cache: KANGate | None = None

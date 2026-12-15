@@ -1,4 +1,4 @@
-# Datasets Guide — KAN-KubeAgent
+# Datasets Guide — KAN-Agent
 
 ## Overview
 

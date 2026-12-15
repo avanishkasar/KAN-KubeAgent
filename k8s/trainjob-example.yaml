@@ -6,7 +6,7 @@ kind: TrainJob
 metadata:
   name: fashion-mnist-demo
   labels:
-    app: kan-kubeagent
+    app: kan-agent
 spec:
   runtimeRef:
     name: torch-distributed  # ships with the Kubeflow Trainer install

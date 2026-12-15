@@ -79,7 +79,7 @@ class LocalProcessTrainJobClient:
             raise ValueError(f"Unknown mode: {mode!r}, expected one of {tuple(_MODE_TRAINING_ARGS)}")
         mode_args = _MODE_TRAINING_ARGS[mode]
 
-        lr_override_path = Path(tempfile.gettempdir()) / f"kan-kubeagent-{name}-lr.json"
+        lr_override_path = Path(tempfile.gettempdir()) / f"kan-agent-{name}-lr.json"
         lr_override_path.write_text(json.dumps({"lr": lr}))
 
         env = {**os.environ, "LR_OVERRIDE_FILE": str(lr_override_path), "PYTHONUNBUFFERED": "1"}
