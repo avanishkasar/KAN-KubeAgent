@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAPER = ROOT / "paper/tmlr/main.tex"
 RESULTS = ROOT / "experiments/results/jmlr"
 OPERATING = "figures/operating_points.md"
+GRID_OPERATING = "figures/operating_points_grids.md"
 WIDE, FRACTION, PRECHELT, DELAY, NOWMT = (
     f"phase2c_{name}.json" for name in ("widepat", "relonly", "prechelt", "delay", "nowmt_rel")
 )
@@ -37,7 +38,7 @@ RISK_CONFIG = "phase2a_fix.json"
 CAPPED, PREMATURE, MEAN = "capped_val_regret_pct", "premature_rate_pct", "val_regret_pct"
 RISKS = (CAPPED, PREMATURE)
 TEST_DROP = "test_accuracy_drop_pp"
-RISK_LABELS = {"Capped validation regret": CAPPED, "Premature-stop rate": PREMATURE,
+RISK_LABELS = {"Capped regret": CAPPED, "Premature-stop rate": PREMATURE,
                "Mean validation regret": MEAN, "Signed test-accuracy drop": TEST_DROP}
 PANELS = {
     "LOWO own v2": "lowo/own_v2", "LOWO LCBench": "lowo/lcbench", "LOWO PD1": "lowo/pd1",
@@ -262,16 +263,17 @@ def check_tables(audit: Audit, operating: list[str]) -> None:
                                     True, row_counts[panel_label, risk_label] == 1, "expected exactly one row")
         if name == "operating":
             for panel_label in ("LOBO LCBench", "LOBO PD1", "LOBO own v2", "Pooled"):
-                for risk_label in ("Capped validation regret", "Premature-stop rate"):
+                for risk_label in ("Capped regret", "Premature-stop rate"):
                     audit.assertion(match.start(), f"tab:operating {panel_label} {risk_label} row count",
                                     True, row_counts[panel_label, risk_label] == len(operating_fractions(operating)),
-                                    "one row per prespecified cap")
+                                    "one row per reported cap")
     for name in ("controls", "delay-control", "prechelt", "operating"):
         audit.assertion(0, f"tab:{name} present once", True, tables[name] == 1, "manuscript table labels")
 
 
 def operating_rows(lines: list[str], panel: str, risk: str) -> dict[str, list[tuple[int, list[str]]]]:
-    prefix = f"| {panel} | {risk} |"
+    report_risk = "Capped validation regret" if risk == "Capped regret" else risk
+    prefix = f"| {panel} | {report_risk} |"
     rows: dict[str, list[tuple[int, list[str]]]] = {}
     for i, line in enumerate(lines, 1):
         if line.startswith(prefix):
@@ -289,9 +291,9 @@ def operating_fractions(lines: list[str]) -> list[Evidence]:
     return []
 
 
-def operating_point(panel: str, risk: str, fraction: Evidence) -> tuple[int, Evidence]:
-    cap_range = key(EXPANDED, "panels", panel, "comparison", risk, "cap_range")
-    saved = policy(EXPANDED, panel, risk, PAT, "points", "saved")
+def operating_point(panel: str, risk: str, fraction: Evidence, file: str = EXPANDED) -> tuple[int, Evidence]:
+    cap_range = key(file, "panels", panel, "comparison", risk, "cap_range")
+    saved = policy(file, panel, risk, PAT, "points", "saved")
     if cap_range.value is None or not saved.value or len(saved.value) < 2:
         return 0, derive(None, cap_range, saved, operation="source cap")
     lower, upper = cap_range.value
@@ -380,11 +382,81 @@ def check_signs(audit: Audit, phrase: str, file: str, contrasts: list[tuple[str,
 LC, PD, OWN, POOL = "lobo/lcbench", "lobo/pd1", "lobo/own_v2", "pooled"
 
 
+def check_fixed_cap_grids(audit: Audit, operating: list[str], grid_report: list[str]) -> None:
+    tables = [table for table in re.finditer(r"\\begin\{table\}.*?\\end\{table\}", audit.text, re.DOTALL)
+              if r"\label{tab:matched-operating}" in table[0]]
+    audit.assertion(0, "Matched-count operating-point table present once", True,
+                    len(tables) == 1, "manuscript table labels")
+    if len(tables) != 1:
+        return
+    table = tables[0]
+    fractions = operating_fractions(operating)
+    policies = ((MATCHED, f"{PAT} (matched-count)"), (FRACTION, f"{PAT} (fraction-only)"))
+    rows = list(re.finditer(r"^([^&\n]+) & (.+?)\s*\\\\$", table[0], re.MULTILINE))
+    data_rows = [row for row in rows if row[1] != "Risk"]
+    expected_risks = [label for label, risk in RISK_LABELS.items() if risk in RISKS]
+    audit.assertion(table.start(), "Matched-count table has all risk/cap rows", True,
+                    [row[1] for row in data_rows] == [label for label in expected_risks for _ in fractions],
+                    f"{OPERATING} and primary risk labels")
+    saved_points: dict[str, list[Evidence]] = {file: [] for file, _ in policies}
+    for risk_label in expected_risks:
+        risk = RISK_LABELS[risk_label]
+        report_rows = operating_rows(grid_report, "LOBO LCBench", risk_label)
+        paper_rows = [row for row in data_rows if row[1] == risk_label]
+        if len(paper_rows) != len(fractions) or any(
+            len(report_rows.get(method, [])) != len(fractions) for _, method in policies
+        ):
+            audit.record(table.start(), "UNMATCHED", f"{risk_label} fixed-cap paper or report rows missing")
+            continue
+        for index, (row, fraction) in enumerate(zip(paper_rows, fractions, strict=True)):
+            archive_points = [operating_point(LC, risk, fraction, file) for file, _ in policies]
+            caps = [cap for _, cap in archive_points]
+            md_rows = [report_rows[method][index] for _, method in policies]
+            numeric_cells = list(re.finditer(r"[^&]+", row[2]))
+            offset = table.start() + row.start(2)
+            label = f"tab:matched-operating {risk_label} row {index + 1}"
+            if len(numeric_cells) != 1 + len(policies):
+                audit.record(offset, "UNMATCHED", f"{label} malformed row")
+                continue
+            cap_cell = numeric_cells[0]
+            audit.number(offset + cap_cell.start(), cap_cell[0].strip(), caps[0], label, *caps[1:],
+                         *(Evidence(md[2], f"{GRID_OPERATING}:{line}#cap") for line, md in md_rows))
+            point_savings = []
+            for (file, method), (point, cap), (line, md), cell in zip(
+                policies, archive_points, md_rows, numeric_cells[1:], strict=True
+            ):
+                saved, target = (policy(file, LC, risk, PAT, "points", field, point)
+                                 for field in ("saved", "risk"))
+                saved_points[file].append(saved)
+                point_savings.append(saved)
+                numbers = list(NUMBER.finditer(cell[0]))
+                if re.fullmatch(r"\s*\d+\.\d+/\d+\.\d+\s*", cell[0]) is None:
+                    audit.record(offset + cell.start(), "UNMATCHED", f"{label} malformed {method} cell")
+                    continue
+                for n, archive_value, column in zip(numbers, (saved, target), (4, 5), strict=True):
+                    audit.number(offset + cell.start() + n.start(), n[0], archive_value, f"{label} {method}",
+                                 Evidence(md[column], f"{GRID_OPERATING}:{line}#column[{column + 1}]"))
+                below = None if None in (target.value, cap.value) else target.value < cap.value
+                audit.assertion(offset, f"{label} {method} realized risk below cap", True,
+                                below if md[6] == "No" else False, f"{target.source} and {cap.source}")
+            matched, fraction_only = point_savings
+            higher = None if None in (matched.value, fraction_only.value) else fraction_only.value > matched.value
+            audit.assertion(offset, f"{label} fraction-only saves more", True, higher,
+                            f"{matched.source} and {fraction_only.source}")
+    matched_savings = saved_points[MATCHED]
+    complete = len(matched_savings) == len(RISKS) * len(fractions) and all(
+        value.value is not None for value in matched_savings
+    )
+    maximum = max(s.value for s in matched_savings) if complete and matched_savings else None
+    audit.sentence("Matched-count patience saves at most",
+                   derive(maximum, *matched_savings, operation="maximum fixed-cap savings"))
+
+
 def check_matched_count(audit: Audit, fraction_grid: Evidence) -> None:
     grid = key(MATCHED, "config", "patience_grid")
     settings = grid.value or []
     count = derive(len({k for k, _ in settings}), grid, operation="count distinct absolute counts")
-    definition = audit.sentence("The matched-count grid includes", count)
+    definition = audit.sentence("The matched-count grid uses", count)
     audit.assertion(definition, "matched-count and fraction-only delta sets agree", True,
                     {d for _, d in settings} == {d for _, d in fraction_grid.value},
                     f"{grid.source}, {fraction_grid.source}")
@@ -397,7 +469,7 @@ def check_matched_count(audit: Audit, fraction_grid: Evidence) -> None:
     example = audit.sentence("On LOBO LCBench, matched-count patience yields",
                              *(areas[LC, risk][index] for index in (0, 1, 3) for risk in RISKS))
     recovery = audit.sentence("It recovers less than half the fraction-only gain")
-    nb201 = audit.sentence("On LOBO NAS-Bench-201, the matched-count grid ties")
+    nb201 = audit.sentence("On LOBO NAS-Bench-201, all patience grids tie")
     lowo = audit.sentence("It slightly exceeds expanded-grid patience")
 
     for (panel, risk), evidence in areas.items():
@@ -439,6 +511,22 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     write("We replay stopping on", derive(sum(w["curves"] for w in workloads), cohorts, operation="sum workload curves"),
           derive(len(workloads), cohorts, operation="count workloads"))
     write("Capped regret averages validation regret capped at", *definitions)
+    write("The per-curve clipping limit is", definitions[0])
+    figure_source = ROOT / "experiments/jmlr/figures_v2.py"
+    cutoff = re.search(r'delta\["p_holm_all_risks"\]\s*<\s*(\d+\.\d+)',
+                       figure_source.read_text(encoding="utf-8"))
+    percentile_source = ROOT / "experiments/jmlr/phase2_public.py"
+    percentiles = re.search(r"np\.percentile\(finite, \[([\d.]+), ([\d.]+)\]\)",
+                            percentile_source.read_text(encoding="utf-8"))
+    interval = float(percentiles[2]) - float(percentiles[1]) if percentiles else None
+    comparison_caption = re.search(r"^\\newcommand\{\\comparisoncaption\}\{(.+)\}$", audit.text, re.MULTILINE)
+    if comparison_caption is None:
+        audit.record(0, "UNMATCHED", "missing comparison caption macro")
+    else:
+        audit.numbers(comparison_caption.start(1), comparison_caption[1],
+                      [Evidence(interval, "experiments/jmlr/phase2_public.py bootstrap percentiles"),
+                       Evidence(cutoff[1] if cutoff else None, HOLM_CONVENTION)],
+                      "comparison caption")
     extra_features = key(EXTRA, "config", "features")
     extra_count = derive(len(extra_features.value), extra_features, operation="len")
     write("On secondary mean regret, the", extra_count, difference(EXTRA, LC, MEAN),
@@ -448,11 +536,11 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
                       for cohort in ("own_v2", "nb201")]
     write("Intervals and significance stars", *cluster_counts)
     write("On LOBO own v2, the KAN veto changes", *own_veto, cluster_counts[0])
-    write("Analysis of the original", feature_count)
+    write("Percentile-based contrasts in the original", feature_count)
     write(r"Table~\ref{tab:main} summarizes", feature_count)
-    check_signs(audit, "has nonsignificant capped-regret and premature-stop deficits", "phase2c_extra.json",
+    check_signs(audit, "has nonsignificant deficits on capped regret and the premature-stop rate", "phase2c_extra.json",
                 [(p, r, KAN, False) for p in (PD, "lowo/pd1") for r in RISKS])
-    check_signs(audit, "points, both significant", DELAY,
+    check_signs(audit, "percentage points, both significant", DELAY,
                 [(OWN, r, KAN_VETO, True) for r in (MEAN, PREMATURE)])
 
     nb_budget = key(COHORT, "benchmarks", "nb201", "nb201/cifar10-valid", "evaluations", 0)
@@ -471,10 +559,10 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     write("The lowest capped regret across that grid", derive(min(capped), envelope[0], operation="min"),
           key(EPOCH, "panels", "lobo/nb201", "comparison", CAPPED, "cap_range", 1))
     savings = [policy(EPOCH, LC, r, PAT, "points", "saved") for r in RISKS]
-    write("On that mixture the absolute-count patience grid", derive(max(max(s.value) for s in savings), *savings, operation="max"))
+    write("At every corresponding cap, the fallback", derive(max(max(s.value) for s in savings), *savings, operation="max"))
     kan_tolerance = key(RISK_CONFIG, "config", "tau")
     kan_tolerance_pct = derive(100 * kan_tolerance.value, kan_tolerance, operation="fraction to percent")
-    write("On held-out LCBench, capped-regret",
+    write("On held-out LCBench, frontier areas for capped regret",
           *(policy(EXPANDED, LC, r, m, "area") for m in (PAT, KAN) for r in RISKS),
           feature_count, kan_tolerance_pct)
     totals = [Evidence(m[j], f"{OPERATING}:{i}#exceeds_count[{j - 1}]")
@@ -483,7 +571,7 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
               if (m := re.search(r"exceeds the source cap in (\d+) of (\d+) cells", line)) for j in (1, 2)]
     shown = derive(len({l.split("|")[1].strip() for l in operating if l.startswith("| ") and "---" not in l and "Panel" not in l}),
                    Evidence(None, OPERATING), operation="count displayed panels")
-    write("At the prespecified operating points", shown, *totals[:2])
+    write("At the reported source caps", shown, *totals[:2])
     write("It exceeded the cap in", *totals[2:], feature_count, kan_tolerance_pct)
     all_counts = []
     for method in (PAT, KAN):
@@ -536,7 +624,7 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     write("The fraction-only grid uses", derive(len({k for k, _ in fractions.value}), fractions, operation="count distinct fractions"))
     write("Both controls pair each setting", *(derive(round(100 * d, 6), grid, fractions, operation="ordered distinct deltas as percent")
                                              for d in sorted({d for _, d in grid.value})))
-    write("On LOBO LCBench, widening the absolute grid", *(policy(f, LC, r, PAT, "area") for f in (EPOCH, WIDE) for r in RISKS))
+    write("On LOBO LCBench, widening the absolute-count grid", *(policy(f, LC, r, PAT, "area") for f in (EPOCH, WIDE) for r in RISKS))
     area_pairs = [[(policy(FRACTION, p, r, PAT, "area"), policy(EXPANDED, p, r, PAT, "area"))
                    for r in RISKS] for p in PANELS.values()]
     exact_matches = sum(all(a.value is not None and a.value == b.value for a, b in panel) for panel in area_pairs)
@@ -575,13 +663,13 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
           derive(fixed_grid.value[0][1], fixed_grid, operation="min delta"))
     write("A third control fixes patience at", derive(100 * fixed_grid.value[0][0], fixed_grid, operation="fraction as percent"),
           derive(fixed_grid.value[0][1], fixed_grid, operation="min delta"))
-    write("Its capped-regret and premature-stop frontier areas are",
+    write("Its frontier areas for capped regret and the premature-stop rate are",
           *(policy(FIXED10, LC, r, PAT, "area") for r in RISKS), *fixed_max,
           *(policy(EXPANDED, "lowo/lcbench", r, PAT, "area") for r in RISKS))
     headline_runs = (EXPANDED, EXTRA, PRECHELT, FIVE_FOLD, NOWMT, VETO, DELAY, LCPFN_REL)
-    for phrase in ("No tested standalone hindsight score from a Kolmogorov",
-                   "no tested standalone hindsight score has a Holm-significant advantage",
-                   "No tested standalone hindsight score showed a Holm-significant primary-risk advantage"):
+    for phrase in ("no standalone hindsight score from a Kolmogorov",
+                   "no standalone hindsight score has a Holm-significant advantage",
+                   "no standalone hindsight score or ancillary baseline showed a Holm-significant advantage"):
         position = audit.sentence(phrase)
         if not position:
             continue
@@ -612,7 +700,7 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     audit.assertion(audit.sentence("Its only significant gain is"), "LC-PFN only significant gain", True,
                     gains == [(LC, MEAN)], f"{LCPFN_REL} significant gains = {gains}")
     write("Its only significant gain is", difference(LCPFN_REL, LC, MEAN, lcpfn), policy(LCPFN_REL, LC, MEAN, PAT, "area"))
-    check_signs(audit, "mean-regret area points on LOBO LCBench, where patience", LCPFN_REL, [(LC, MEAN, lcpfn, True)])
+    check_signs(audit, "percentage points in mean-regret frontier area on LOBO LCBench, where patience", LCPFN_REL, [(LC, MEAN, lcpfn, True)])
     fx = "Fixed-fraction stop"
     fractions = key(BUDGETSTOP, "config", "fractions")
     write("It stops at evaluation", *(derive(q, fractions, operation="stop fraction") for q in fractions.value))
@@ -622,28 +710,28 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     write("Fixed-fraction stopping trails expanded-grid patience",
           derive(fx_worse, key(BUDGETSTOP, "panels"), operation="panels with both primary risks significantly worse"),
           derive(len(fx_panels), key(BUDGETSTOP, "panels"), operation="count panels"))
-    check_signs(audit, "On LOBO NAS-Bench-201 neither difference is significant", BUDGETSTOP,
+    check_signs(audit, "On LOBO NAS-Bench-201, neither difference is significant", BUDGETSTOP,
                 [("lobo/nb201", r, fx, False) for r in RISKS])
-    write("On LOBO LCBench its capped-regret and premature-stop frontier areas are",
+    write("On LOBO LCBench its frontier areas for capped regret and the premature-stop rate are",
           *(policy(BUDGETSTOP, LC, r, m, "area") for m in (fx, PAT) for r in RISKS))
     gc = "Patience at gate checks"
     write("On LOBO LCBench this timing change alone raises", difference(CADENCE, LC, PREMATURE, gc),
           derive(-difference(CADENCE, LC, CAPPED, gc).value, difference(CADENCE, LC, CAPPED, gc), operation="negate"))
-    check_signs(audit, "points, both significant against patience", CADENCE, [(LC, r, gc, True) for r in RISKS])
-    write("The KAN veto's premature-stop gain was", difference(DELAY, LC, PREMATURE, KAN_VETO), difference(DELAY, LC, CAPPED, KAN_VETO))
+    check_signs(audit, "percentage points, both significant against patience", CADENCE, [(LC, r, gc, True) for r in RISKS])
+    write("The KAN veto's gain for the premature-stop rate was", difference(DELAY, LC, PREMATURE, KAN_VETO), difference(DELAY, LC, CAPPED, KAN_VETO))
     others = [difference(CADENCE, pn, r, gc) for pn in archive(CADENCE)["panels"] if pn != LC for r in RISKS]
-    write("Elsewhere, gate-check timing changes patience by at most",
+    write("Elsewhere, gate-check timing changes the frontier area of expanded-grid patience by at most",
           derive(max(abs(e.value) for e in others), *others, operation="max abs difference outside LOBO LCBench"))
-    grid_md = "figures/operating_points_grids.md"
+    grid_md = GRID_OPERATING
     grid_rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in (RESULTS / grid_md).read_text(encoding="utf-8").splitlines()
                  if l.startswith("| LOBO LCBench |")]
     def grid_saved(label: str) -> list[float]:
         return [float(r[4]) for r in grid_rows if r[3] == label]
     frac = grid_saved("Patience x min_delta (fraction-only)") + grid_saved("Patience x min_delta (expanded)")
     caps_ok = all(r[6] == "No" for r in grid_rows if r[3] in ("Patience x min_delta (fraction-only)", "Patience x min_delta (expanded)"))
-    audit.assertion(audit.sentence("At each of the six prespecified source caps"), "fraction grids below cap at LOBO LCBench caps", True, caps_ok, grid_md)
+    audit.assertion(audit.sentence("At each of the six reported source caps"), "fraction grids below cap at LOBO LCBench caps", True, caps_ok, grid_md)
     src = Evidence(None, grid_md)
-    write("At each of the six prespecified source caps", derive(len(grid_saved("Fixed-fraction stop")), src, operation="count caps"),
+    write("At each of the six reported source caps", derive(len(grid_saved("Fixed-fraction stop")), src, operation="count caps"),
           derive(min(frac), src, operation="min saved"), derive(max(frac), src, operation="max saved"))
     write("At those caps, absolute-count patience saves nothing",
           derive(max(grid_saved("Patience x min_delta (wide absolute-count)")), src, operation="max saved"),
@@ -669,10 +757,11 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
                                                 for v in grid_values("GL", "alpha")))
     strips = grid_values("UP", "k")
     write("UP stops after", *(derive(v, candidates, operation="UP consecutive increases")
-                              for v in grid_values("UP", "s")),
+                              for v in grid_values("UP", "s")))
+    write("We test strip lengths of",
           *(derive(k, candidates, operation="absolute UP strip length") for k in strips if k >= 1),
           *(derive(100 * k, candidates, operation="UP strip percent") for k in strips if k < 1))
-    check_signs(audit, "with Holm-significant deficits on LOBO LCBench, pooled, LOBO PD1, LOWO PD1, and LOWO LCBench", PRECHELT,
+    check_signs(audit, "with Holm-significant deficits in the LOBO LCBench, pooled, LOBO PD1, LOWO PD1, and LOWO LCBench panels", PRECHELT,
                 [(p, CAPPED, GL_UP, p in {LC, POOL, PD, "lowo/pd1", "lowo/lcbench"}) for p in PANELS.values()])
     check_signs(audit, "Differences on both reported risks are nonsignificant", PRECHELT,
                 [(p, r, GL_UP, False) for p in (OWN, "lowo/own_v2", "lobo/nb201") for r in RISKS])
@@ -681,7 +770,7 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     write("When patience proposes a stop, the control waits", *(key(DELAY, "config", "delay_control", "budget_fractions", i)
                                                                for i in range(len(delays.value))))
     fixed_deltas = [difference(DELAY, p, r, FIXED) for p in PANELS.values() for r in RISKS]
-    write("For capped regret and premature stopping, fixed delay stays within",
+    write("For capped regret and the premature-stop rate, fixed delay stays within",
           derive(max(abs(d.value) for d in fixed_deltas), *fixed_deltas, operation="max absolute difference"))
     check_signs(audit, "with no Holm-significant differences", DELAY,
                 [(p, r, FIXED, False) for p in PANELS.values() for r in RISKS])
@@ -692,7 +781,8 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     check_signs(audit, "a significant difference, while both vetoes", DELAY, [(LC, MEAN, FIXED, True)])
     write("The ridge veto's capped-regret gain on that panel", difference(VETO, LC, CAPPED, RIDGE_VETO), folds(VETO),
           difference(FIVE_FOLD, LC, CAPPED, RIDGE_VETO), folds(FIVE_FOLD))
-    write("For the {n} primary risks, only LOBO LCBench", derive(len(RISKS), key(DELAY, "panels", LC, "comparison"), operation="count primary risks"),
+    write("For the {n} primary risks, only LOBO LCBench", derive(len(RISKS), key(DELAY, "panels", LC, "comparison"), operation="count primary risks"))
+    write("On capped regret and the premature-stop rate, respectively, the KAN veto gains",
           *before_wmt, *(difference(DELAY, LC, r, RIDGE_VETO) for r in RISKS))
     position = write("only LOBO LCBench shows significant gains")
     for method in (KAN_VETO, RIDGE_VETO):
@@ -705,13 +795,15 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
                                 f"{pv.source} = {pv.value}; {delta.source} = {delta.value}")
     write("On LOBO own v2, both vetoes", *(derive(-d.value, d, operation="size of reduction")
                                            for d in (own_veto[1], difference(DELAY, OWN, PREMATURE, RIDGE_VETO))))
-    check_signs(audit, "both vetoes have significantly lower premature-stop frontier area", DELAY,
+    check_signs(audit, "both vetoes have significantly lower frontier area for the premature-stop rate", DELAY,
                 [(OWN, PREMATURE, m, True) for m in (KAN_VETO, RIDGE_VETO)])
-    check_signs(audit, "Without WMT in the source cohort, neither KAN veto gain", NOWMT, [(LC, r, KAN_VETO, False) for r in RISKS])
+    check_signs(audit, "On LOBO LCBench, the KAN veto gains decreased from", NOWMT, [(LC, r, KAN_VETO, False) for r in RISKS])
 
     extra_veto_risks = ((LC, CAPPED), (LC, PREMATURE), (OWN, PREMATURE))
     extra_veto_claim = "The {n}-feature KAN veto has significant frontier-area differences"
-    write(extra_veto_claim, extra_count, *(difference(EXTRA, p, r, KAN_VETO) for p, r in extra_veto_risks))
+    write(extra_veto_claim, extra_count, *(difference(EXTRA, p, r, KAN_VETO) for p, r in extra_veto_risks[:2]))
+    write("On LOBO own v2, the {n}-feature KAN veto changes", extra_count,
+          difference(EXTRA, OWN, PREMATURE, KAN_VETO))
     check_signs(audit, extra_veto_claim, EXTRA, [(p, r, KAN_VETO, True) for p, r in extra_veto_risks])
 
     write("With \\(K=", folds(FIVE_FOLD), *(difference(f, LC, r) for f in (FIVE_FOLD, EXPANDED) for r in RISKS), folds(EXPANDED))
@@ -743,26 +835,28 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
         write(start, *(difference(f, p, CAPPED) for f in ("phase2c.json", "phase2c_nowmt.json")))
     risk_keys = key(NOWMT, "panels", LC, "comparison")
     write("We repeated the WMT exclusion", folds(NOWMT), derive(len(risk_keys.value), risk_keys, operation="count risks"))
-    write("The exclusion is global", *(key(f, "panels", PD, "target_curves") for f in (EXPANDED, NOWMT)))
+    write("The LOBO PD1 target count falls", *(key(f, "panels", PD, "target_curves") for f in (EXPANDED, NOWMT)))
     write("On LOBO LCBench, only the sources change", key(NOWMT, "panels", LC, "target_curves"))
     wmt_panels = (PD, "lowo/pd1", POOL, LC)
     write("The capped-regret differences were", *(difference(NOWMT, p, CAPPED) for p in wmt_panels))
-    check_signs(audit, "all significant. The premature-stop differences", NOWMT, [(p, CAPPED, KAN, True) for p in wmt_panels])
-    write("The premature-stop differences were", *(difference(NOWMT, p, PREMATURE) for p in wmt_panels))
-    check_signs(audit, "significant only in the pooled and LCBench panels", NOWMT, [(p, PREMATURE, KAN, p in (POOL, LC)) for p in wmt_panels])
+    check_signs(audit, "all significant. The differences for the premature-stop rate", NOWMT, [(p, CAPPED, KAN, True) for p in wmt_panels])
+    write("The differences for the premature-stop rate were", *(difference(NOWMT, p, PREMATURE) for p in wmt_panels))
+    check_signs(audit, "significant only in the pooled and LOBO LCBench panels", NOWMT, [(p, PREMATURE, KAN, p in (POOL, LC)) for p in wmt_panels])
     write("On LOBO LCBench, the KAN veto gains decreased from", *before_wmt, *after_wmt, *wmt_p)
 
 
 def main() -> int:
     audit = Audit(PAPER.read_text(encoding="utf-8"))
     operating = (RESULTS / OPERATING).read_text(encoding="utf-8").splitlines()
+    grid_report = (RESULTS / GRID_OPERATING).read_text(encoding="utf-8").splitlines()
     check_tables(audit, operating)
+    check_fixed_cap_grids(audit, operating, grid_report)
     check_prose(audit, operating)
     # Check for additional numbers in the audited prose, including after line wrapping.
     sections = (
         r"\\begin\{abstract\}(.*?)\\end\{abstract\}",
-        r"\\subsection\{An absolute patience count[^}]*\}(.*?)\\begin\{figure\}",
-        r"\\subsection\{Is the gain from the unit or from reach\?\}(.*?)(?=\\subsection)",
+        r"\\subsection\{Absolute-count patience can leave no feasible source setting\}(.*?)\\begin\{figure\}",
+        r"\\subsection\{Budget-relative units and grid coverage\}(.*?)(?=\\subsection)",
         r"\\subsection\{Standalone comparisons on the primary risks\}(.*?)(?=\\subsection)",
         r"\\subsection\{Vetoes, fixed delay, and sensitivity\}(.*?)(?=\\section)",
     )
@@ -770,6 +864,8 @@ def main() -> int:
         match = re.search(pattern, audit.text, re.DOTALL)
         if match:
             audit.remaining(match.start(1), match[1])
+        else:
+            audit.record(0, "UNMATCHED", f"missing audited section {pattern}")
     return audit.report()
 
 

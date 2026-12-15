@@ -1,4 +1,4 @@
-"""Report prespecified source-cap operating points from the archived replay."""
+"""Report selected source-cap operating points from the archived replay."""
 
 from __future__ import annotations
 
@@ -29,6 +29,7 @@ POLICIES = STANDALONE_POLICIES + DELAY_POLICIES
 GRID_ARCHIVES = (
     ("Patience x min_delta (absolute-count)", "phase2c_cf3_points.json"),
     ("Patience x min_delta (wide absolute-count)", "phase2c_widepat.json"),
+    ("Patience x min_delta (matched-count)", "phase2c_union.json"),
     ("Patience x min_delta (fraction-only)", "phase2c_relonly.json"),
     ("Patience x min_delta (expanded)", ARCHIVE.name),
 )
