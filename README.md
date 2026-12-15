@@ -2,7 +2,8 @@
 
 Code, recorded learning curves and archived outputs for the anonymous TMLR submission
 *Early Stopping Across Training Budgets with Budget-Relative Patience*.
-Every table in the paper is computed from the JSON files in `experiments/results/jmlr/`.
+The replay tables use the archived JSON in `experiments/results/jmlr/`.
+The earlier live experiment uses `experiments/results/closed_loop*.json`.
 
 ## Contents
 
@@ -11,42 +12,73 @@ Every table in the paper is computed from the JSON files in `experiments/results
 | `experiments/data_public/` | Curve subsets converted from LCBench, NAS-Bench-201 and PD1 (see the paper's data section for sources and licences) |
 | `experiments/data_v2/` | The own v2 recorded curves (MNIST, Fashion-MNIST, CIFAR-10 workloads) |
 | `experiments/jmlr/` | Replay, calibration, gate fitting, bootstrap and Holm analysis (`phase2c.py`), operating points, figures |
-| `experiments/results/jmlr/*.json` | Archived outputs of every run reported in the paper, including per-fold selections and bootstrap intervals |
-| `experiments/results/jmlr/run_*.cmd` | The exact command line of each run (Windows batch; the `python -m ...` line runs on any OS) |
+| `experiments/results/jmlr/*.json` | Archived replay outputs, including bootstrap intervals and split-level selections for the main replay |
+| `experiments/results/jmlr/run_*.cmd` | Windows batch launchers with the original output locations |
 | `kan_gate/` | Features, hindsight labels, KAN fitting and symbolic extraction |
 | `agents/`, `dashboard/`, `training/` | The earlier live prototype (Section "Earlier live experiment"); not needed for the replay results |
 
 ## Setup
 
-Python 3.12, CPU only. From the repository root:
+The reported replay runs used Python 3.12 on CPU. From the repository root, create a virtual environment with Python 3.12 and activate it. In Windows PowerShell:
 
+```powershell
+py -3.12 -m venv .venv-p1
+.venv-p1/Scripts/Activate.ps1
 ```
-pip install -r experiments/jmlr/requirements.txt
+
+Install the replay dependencies in the active environment.
+
+```sh
+python -m pip install -r experiments/jmlr/requirements.txt
+python -m pip install psutil threadpoolctl
 ```
+
+The second line installs direct replay imports missing from the pinned file.
+The Windows launchers that call `.venv-p1/Scripts/python.exe` expect the environment at `.venv-p1` in the repository root. Launchers that call `python` use the active interpreter.
+
+LC-PFN replay reads the shipped `experiments/results/jmlr/lcpfn_scores.json`. To regenerate the scores with `python -m experiments.jmlr.lcpfn_scores`, use a separate Python 3.10 environment with NumPy, Torch 1.11 and the `lcpfn` package. The older symbolic-fit launcher `run_pending.cmd` also requires PySR.
 
 ## Reproducing the tables
 
-All runs use `--workers 3 --seeds 5 --n-bootstrap 5000` and cross-fitting `--crossfit 3` unless stated.
+Run the commands from the repository root. Set `OMP_NUM_THREADS=1` in the replay shell to match the batch launchers. Create a fresh output directory for replays, for example `mkdir replay-output`. The JSON commands below use the archived filenames in that directory. Keep the reference JSON under `experiments/results/jmlr/` for comparison. Subset runs must use a fresh `--output` path, even when they share settings with a full run.
 
-| Paper result | Output file | Command (append `--workers 3 --seeds 5 --n-bootstrap 5000 --crossfit 3`) |
+| Paper result | Output filename | Replay command |
 |---|---|---|
-| Headline comparison, expanded patience grid | `phase2c_cf3_relpat.json` | `python -m experiments.jmlr.phase2c --patience-grid both --output experiments/results/jmlr/phase2c_cf3_relpat.json` |
-| Grid controls: wide absolute | `phase2c_widepat.json` | `... --no-ebm --patience-grid wide` |
-| Grid controls: fraction only | `phase2c_relonly.json` | `... --no-ebm --patience-grid rel` |
-| Grid controls: untuned 10% patience | `phase2c_fixed10.json` | `... --patience-grid fixed10` |
-| Prechelt rules | `phase2c_prechelt.json` | `... --no-ebm --patience-grid both --prechelt` |
-| LC-PFN vs expanded-grid patience | `phase2c_lcpfn_rel.json` | `python -m experiments.jmlr.phase2c_lcpfn --patience-grid both --output experiments/results/jmlr/phase2c_lcpfn_rel.json` (scores from `lcpfn_scores.json`) |
-| Fixed-fraction stop control | `phase2c_budgetstop.json` | `python -m experiments.jmlr.phase2c_budgetstop` |
-| Patience executed only at gate checks | `phase2c_cadence.json` | `python -m experiments.jmlr.phase2c_cadence` |
-| Fixed-cap rows for all patience grids | `figures/operating_points_grids.md` | `python -m experiments.jmlr.operating_points` |
-| Patience setting selected per split | `figures/selection_stability.md` | `python -m experiments.jmlr.selection_stability` |
-| Veto and fixed-delay controls | `phase2c_delay.json` | `... --no-ebm --patience-grid both --veto --delay-control` |
-| Seven-feature gates | `phase2c_extra.json` | `KAN_EXTRA_FEATURES=1 ... --no-ebm --patience-grid both --veto` |
-| WMT exclusion | `phase2c_nowmt_rel.json` | `... --no-ebm --patience-grid both --veto --exclude pd1/translate_wmt__xformer_translate__64` |
-| Five folds | `phase2c_cf5_relpat.json` | `... --no-ebm --crossfit 5 --patience-grid both --veto` (panels lobo/lcbench, pooled, lobo/pd1) |
-| Operating points | `figures/operating_points.md` | `python -m experiments.jmlr.operating_points` |
+| Headline comparison, expanded patience grid | `phase2c_cf3_relpat.json` | `python -m experiments.jmlr.phase2c --workers 3 --seeds 5 --n-bootstrap 5000 --crossfit 3 --patience-grid both --panels lobo/lcbench,pooled,lobo/own_v2,lobo/pd1,lobo/nb201,lowo/pd1,lowo/own_v2,lowo/lcbench --output replay-output/phase2c_cf3_relpat.json` |
+| Ordinary absolute-count patience grid | `phase2c_cf3_points.json` | `python -m experiments.jmlr.phase2c --workers 3 --seeds 5 --n-bootstrap 5000 --crossfit 3 --patience-grid abs --panels lobo/lcbench,lowo/lcbench,lobo/own_v2,pooled,lobo/pd1,lowo/pd1,lobo/nb201,lowo/own_v2 --output replay-output/phase2c_cf3_points.json` |
+| Grid control, wide absolute-count patience | `phase2c_widepat.json` | `python -m experiments.jmlr.phase2c --workers 3 --seeds 5 --n-bootstrap 5000 --crossfit 3 --no-ebm --patience-grid wide --output replay-output/phase2c_widepat.json` |
+| Grid control, fraction-only patience | `phase2c_relonly.json` | `python -m experiments.jmlr.phase2c --workers 3 --seeds 5 --n-bootstrap 5000 --crossfit 3 --no-ebm --patience-grid rel --output replay-output/phase2c_relonly.json` |
+| Grid control, untuned 10% patience | `phase2c_fixed10.json` | `python -m experiments.jmlr.phase2c --workers 3 --seeds 5 --n-bootstrap 5000 --crossfit 3 --patience-grid fixed10 --panels lobo/lcbench,pooled,lobo/own_v2,lobo/pd1,lobo/nb201,lowo/pd1,lowo/own_v2,lowo/lcbench --output replay-output/phase2c_fixed10.json` |
+| Prechelt rules | `phase2c_prechelt.json` | `python -m experiments.jmlr.phase2c --workers 3 --seeds 5 --n-bootstrap 5000 --crossfit 3 --no-ebm --patience-grid both --prechelt --output replay-output/phase2c_prechelt.json` |
+| LC-PFN vs expanded-grid patience | `phase2c_lcpfn_rel.json` | `python -m experiments.jmlr.phase2c_lcpfn --workers 2 --n-bootstrap 5000 --patience-grid both --output replay-output/phase2c_lcpfn_rel.json` |
+| Fixed-fraction stop control | `phase2c_budgetstop.json` | `python -m experiments.jmlr.phase2c_budgetstop --workers 2 --n-bootstrap 5000 --output replay-output/phase2c_budgetstop.json` |
+| Patience executed only at gate checks | `phase2c_cadence.json` | `python -m experiments.jmlr.phase2c_cadence --workers 2 --n-bootstrap 5000 --output replay-output/phase2c_cadence.json` |
+| Veto controls | `phase2c_veto.json` | `python -m experiments.jmlr.phase2c --workers 3 --seeds 5 --n-bootstrap 5000 --crossfit 3 --no-ebm --patience-grid both --veto --panels lobo/lcbench,pooled,lobo/pd1,lobo/own_v2,lowo/pd1,lowo/own_v2,lobo/nb201,lowo/lcbench --output replay-output/phase2c_veto.json` |
+| Veto and fixed-delay controls | `phase2c_delay.json` | `python -m experiments.jmlr.phase2c --workers 3 --seeds 5 --n-bootstrap 5000 --crossfit 3 --no-ebm --patience-grid both --veto --delay-control --output replay-output/phase2c_delay.json` |
+| Seven-feature gates (Windows command) | `phase2c_extra.json` | `cmd /d /c "set KAN_EXTRA_FEATURES=1&& python -m experiments.jmlr.phase2c --workers 3 --seeds 5 --n-bootstrap 5000 --crossfit 3 --no-ebm --patience-grid both --veto --panels lobo/lcbench,pooled,lobo/pd1,lobo/own_v2,lowo/pd1,lowo/own_v2,lobo/nb201,lowo/lcbench --output replay-output/phase2c_extra.json"` |
+| WMT exclusion | `phase2c_nowmt_rel.json` | `python -m experiments.jmlr.phase2c --workers 3 --seeds 5 --n-bootstrap 5000 --crossfit 3 --no-ebm --patience-grid both --veto --exclude pd1/translate_wmt__xformer_translate__64 --panels lobo/pd1,lowo/pd1,pooled,lobo/lcbench,lobo/own_v2,lobo/nb201 --output replay-output/phase2c_nowmt_rel.json` |
+| Five folds, archived LOBO LCBench and Pooled panels | `phase2c_cf5_relpat.json` | `python -m experiments.jmlr.phase2c --workers 3 --seeds 5 --n-bootstrap 5000 --crossfit 5 --no-ebm --patience-grid both --veto --panels lobo/lcbench,pooled --output replay-output/phase2c_cf5_relpat.json` |
 
-The exact command for every archived file, including panel lists, is in the matching `run_*.cmd`.
-Each run is resumable: completed panels in the output JSON are skipped on restart.
-Per-fold CPU seconds are stored in each JSON under `panels/<panel>/fold_cpu_seconds`;
-the full headline run takes a few hours on a 3-worker laptop CPU.
+The seven-feature command sets `KAN_EXTRA_FEATURES=1` in a child shell. In a POSIX shell, use `KAN_EXTRA_FEATURES=1 python -m experiments.jmlr.phase2c` with the same arguments. The historical `run_extra.cmd` leaves this variable set in its calling `cmd.exe` session.
+
+The main replay runner, `phase2c`, resumes from an existing JSON by skipping completed panels. To resume an interrupted run, use the original output path and the same configuration, including the patience grid, folds, seeds, feature setting, bootstrap count, exclusions and EBM setting. The loader checks only the veto, fixed-delay and Prechelt settings.
+
+In the main replay JSON, `panels/<panel>/fold_cpu_seconds` sums CPU seconds across all outer splits in the panel. Each split's CPU time is at `panels/<panel>/folds/<split>/cpu_seconds`. The runner prints elapsed wall-clock time to the console.
+
+LC-PFN, fixed-fraction stop and cadence start with empty panel state on every invocation and rewrite their output after each completed panel. Their JSON records panel comparisons and omits split-level selections and timing.
+
+### Reports from archived results
+
+The operating-point generator takes no arguments and rewrites both reports in its fixed `experiments/results/jmlr/figures/` directory. The selection-stability command below writes to the fresh replay directory.
+
+| Report | Output path | Command |
+|---|---|---|
+| Fixed-cap rows for all patience grids | `experiments/results/jmlr/figures/operating_points_grids.md` | `python -m experiments.jmlr.operating_points` |
+| Patience setting selected per split | `replay-output/selection_stability.md` | `python -m experiments.jmlr.selection_stability --archive experiments/results/jmlr/phase2c_cf3_relpat.json --output replay-output/selection_stability.md` |
+| Operating points | `experiments/results/jmlr/figures/operating_points.md` | `python -m experiments.jmlr.operating_points` |
+
+Run `python -m experiments.jmlr.figures_v2` to regenerate `main_table_v2.md`, `fig_frontier_v2.pdf` and `fig_frontier_v2.png` under `experiments/results/jmlr/figures/`. It reads the ordinary absolute-count, headline, veto and seven-feature JSON archives from `experiments/results/jmlr/`. The ordinary absolute-count and veto inputs came from [run_night.cmd](experiments/results/jmlr/run_night.cmd) and [run_veto.cmd](experiments/results/jmlr/run_veto.cmd), respectively.
+
+Run `python -m experiments.paper_assets --out replay-output/live-assets` to aggregate the earlier live results from `experiments/results/closed_loop*.json`. The command writes `table_closed_lowo.tex`, `table_closed_guard.tex` and `table_plateau.tex` under `replay-output/live-assets/generated/`, alongside assets built from the archived offline results, curves and deployed gate checkpoint.
+
+The manuscript number verifier, `python -m experiments.jmlr.verify_paper_numbers`, requires the matching manuscript source at `paper/tmlr/main.tex`. The release omits this source.
