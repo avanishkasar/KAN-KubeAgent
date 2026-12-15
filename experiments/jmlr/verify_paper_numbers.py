@@ -452,8 +452,9 @@ def check_fixed_cap_grids(audit: Audit, operating: list[str], grid_report: list[
         value.value is not None for value in matched_savings
     )
     maximum = max(s.value for s in matched_savings) if complete and matched_savings else None
-    audit.sentence("Matched-count patience saves at most",
-                   derive(maximum, *matched_savings, operation="maximum fixed-cap savings"))
+    max_savings = derive(maximum, *matched_savings, operation="maximum fixed-cap savings")
+    audit.sentence("Matched-count patience saves at most", max_savings)
+    audit.sentence("Matched-count patience saved at most", max_savings)
 
 
 class PairedCap(NamedTuple):
@@ -467,12 +468,14 @@ class PairedCap(NamedTuple):
     expanded_max: Evidence
 
 
-def paired_risk_evidence(panel: str, risk: str, index: int, cap: Evidence) -> list[Evidence]:
+def paired_risk_evidence(
+    panel: str, risk: str, index: int, cap: Evidence,
+    files: tuple[str, str] = (PAIRED_MATCHED, PAIRED_EXPANDED),
+) -> list[Evidence]:
     from experiments.jmlr.fixedcap_paired import paired_risk_stats
     from experiments.jmlr.operating_points import FIXED_CAP_KEY
 
-    left, right = (key(file, "panels", panel, FIXED_CAP_KEY, risk, index)
-                   for file in (PAIRED_MATCHED, PAIRED_EXPANDED))
+    left, right = (key(file, "panels", panel, FIXED_CAP_KEY, risk, index) for file in files)
     setting = key(RISK_CONFIG, "config", "val_regret_clip_pct" if risk == CAPPED
                   else "premature_regret_threshold_pct")
     sources = (left, right, setting)
@@ -707,19 +710,44 @@ def check_paired_nb_exclusion(audit: Audit, full_source: dict[str, list[PairedCa
         audit.record(table.start(), "UNMATCHED", f"{label} missing caption")
     else:
         audit.numbers(table.start() + caption.start(1), caption[1], [level], f"{label} caption")
+    risk_claim = audit.sentence("The savings advantage persisted after recalibration")
+    replay_files = (PAIRED_NONB_MATCHED, PAIRED_NONB_EXPANDED)
     counts: Counter[str] = Counter()
     for row in re.finditer(r"^([^\n&]+) & (.+?)\s*\\\\$", table[0], re.MULTILINE):
-        risk = row[1]
-        if risk == "Risk":
+        risk_label = row[1]
+        if risk_label == "Risk":
             continue
-        index = counts[risk]
-        counts[risk] += 1
-        expected = sensitivity.get(risk, [])
+        index = counts[risk_label]
+        counts[risk_label] += 1
+        rows = sensitivity.get(risk_label, [])
         offset = table.start() + row.start(2)
-        if index >= len(expected):
-            audit.record(offset, "UNMATCHED", f"{label} unexpected row for {risk}")
+        cells = row[2].split(" & ")
+        row_label = f"{label} {risk_label} row {index + 1}"
+        if index >= len(rows) or index >= len(CAP_FRACTIONS) or len(cells) != 6:
+            audit.record(offset, "UNMATCHED", f"{row_label} missing archive row or malformed table row")
             continue
-        audit.numbers(offset, row[2], list(expected[index][:4]), f"{label} {risk} row {index + 1}")
+        expected = rows[index]
+        risk = RISK_LABELS[risk_label]
+        fraction = Evidence(100 * CAP_FRACTIONS[index], "experiments/jmlr/operating_points.py#CAP_FRACTIONS")
+        saved = []
+        for file in replay_files:
+            point, cap = operating_point(LC, risk, fraction, file)
+            audit.assertion(offset, f"{row_label} archive cap matches", True,
+                            cap.value == expected.cap.value if cap.value is not None else None,
+                            f"{cap.source}, {expected.cap.source}")
+            saved.append(policy(file, LC, risk, PAT, "points", "saved", point))
+        matched_risk, expanded_risk, *_ = paired_risk_evidence(LC, risk, index, expected.cap, replay_files)
+        if risk == CAPPED:
+            audit.assertion(risk_claim, f"Expanded grid has higher capped regret at {expected.cap.value}%", True,
+                            expanded_risk.value > matched_risk.value
+                            if None not in (expanded_risk.value, matched_risk.value) else None,
+                            f"{matched_risk.source}, {expanded_risk.source}")
+        columns = ([expected.cap], saved, [matched_risk, expanded_risk],
+                   [expected.matched_max, expected.expanded_max], [expected.difference],
+                   [expected.lower, expected.upper])
+        for cell, fields in zip(cells, columns, strict=True):
+            audit.numbers(offset, cell, fields, row_label)
+            offset += len(cell) + len(" & ")
     audit.assertion(table.start(), "Source-exclusion table has every archived row", True,
                     counts == Counter({risk: len(rows) for risk, rows in sensitivity.items()}), sources)
     audit.remaining(table.start(), table[0])
@@ -928,6 +956,11 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
           derive(sum(w["source_trials"] for w in pd1_conversion.value.values()), pd1_conversion,
                  operation="sum source trials"),
           derive(len(pd1_coverage), pd1_conversion, operation="count retained workloads"))
+    converter = "experiments/jmlr/pd1_convert.py"
+    min_configs = re.search(r"^MIN_POINTS, MIN_CONFIGS, MAX_CONFIGS = \d+, (\d+), \d+$",
+                            (ROOT / converter).read_text(encoding="utf-8"), re.MULTILINE)
+    write("We retain workloads with at least", Evidence(min_configs[1] if min_configs else None,
+                                                       f"{converter}#MIN_CONFIGS"))
     fixed_max = [derive(max(policy(FIXED10, p, r, PAT, "area").value for p in PANELS.values()),
                         *(policy(FIXED10, p, r, PAT, "area") for p in PANELS.values()), operation="max area over panels")
                  for r in RISKS]
@@ -1004,8 +1037,12 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     caps_ok = all(r[6] == "No" for r in grid_rows if r[3] in ("Patience x min_delta (fraction-only)", "Patience x min_delta (expanded)"))
     audit.assertion(audit.sentence("At each of the six reported source caps"), "fraction grids below cap at LOBO LCBench caps", True, caps_ok, grid_md)
     src = Evidence(None, grid_md)
-    write("At each of the six reported source caps", derive(len(grid_saved("Fixed-fraction stop")), src, operation="count caps"),
-          derive(min(frac), src, operation="min saved"), derive(max(frac), src, operation="max saved"))
+    cap_count = derive(len(grid_saved("Fixed-fraction stop")), src, operation="count caps")
+    min_saved = derive(min(frac), src, operation="min saved")
+    max_saved = derive(max(frac), src, operation="max saved")
+    write("At each of the six reported source caps", cap_count, min_saved, max_saved)
+    position = write("On held-out Learning Curve Benchmark", min_saved, max_saved, cap_count)
+    audit.assertion(position, "Abstract fraction grids below the reported source caps", True, caps_ok, grid_md)
     write("At those caps, absolute-count patience saves nothing",
           derive(max(grid_saved("Patience x min_delta (wide absolute-count)")), src, operation="max saved"),
           derive(max(grid_saved("Fixed-fraction stop")), src, operation="max saved"))
@@ -1133,6 +1170,7 @@ def main() -> int:
     # Check for additional numbers in the audited prose, including after line wrapping.
     sections = (
         r"\\begin\{abstract\}(.*?)\\end\{abstract\}",
+        r"\\subsection\{Patience savings and realized risk at fixed source caps\}(.*?)(?=\\subsection)",
         r"\\subsection\{Absolute-count patience can leave no feasible source setting\}(.*?)\\begin\{figure\}",
         r"\\subsection\{Budget-relative units and grid coverage\}(.*?)(?=\\subsection)",
         r"\\subsection\{Standalone comparisons on the primary risks\}(.*?)(?=\\subsection)",
