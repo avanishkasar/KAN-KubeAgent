@@ -971,7 +971,7 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
                       for cohort in ("own_v2", "nb201")]
     write("Intervals for the locally recorded own v2 cohort", *cluster_counts)
     write("On LOBO own v2, the KAN veto changes", *own_veto, cluster_counts[0])
-    write("Percentile-based contrasts in the original", feature_count)
+    write("In historical four-feature hindsight fits", feature_count)
 
     nb_budget = key(COHORT, "benchmarks", "nb201", "nb201/cifar10-valid", "evaluations", 0)
     grid = key(WIDE, "config", "patience_grid")
