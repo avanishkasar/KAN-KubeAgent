@@ -13,6 +13,7 @@ import numpy as np
 from experiments.jmlr.figures import DIR, KAN, PAT, RISK_LABEL, counts, panels
 
 EPOCH = "phase2c_cf3_points.json"
+MATCHED = "phase2c_union.json"
 EXPANDED = "phase2c_cf3_relpat.json"
 VETO = "phase2c_veto.json"
 EXTRA = "phase2c_extra.json"
@@ -31,7 +32,8 @@ TABLE_POLICIES = (
 )
 FRONTIER_POLICIES = (
     (EPOCH, PAT, "Absolute-count patience", "#4a4a4a", "--"),
-    (VETO, PAT, "Patience expanded grid", "#4a4a4a", "-"),
+    (MATCHED, PAT, "Matched-count patience", "#7a5195", ":"),
+    (VETO, PAT, "Expanded-grid patience", "#4a4a4a", "-"),
     (EXPANDED, KAN, "KAN 4-feature", "#1f6fb4", "-"),
     (EXTRA, KAN, "KAN 7-feature", "#d07a1f", "--"),
     (VETO, KAN_VETO, KAN_VETO, "#258268", "-."),
@@ -110,8 +112,8 @@ def frontier(results: dict[str, dict[str, Panel]], output_dir: Path = DIR) -> No
     axes[1, 0].legend(frameon=False, fontsize=8)
     fig.suptitle("Held-out benchmark: LCBench", fontsize=11)
     handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=5, frameon=False, fontsize=8)
-    fig.tight_layout(rect=(0, 0.055, 1, 1))
+    fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False, fontsize=8)
+    fig.tight_layout(rect=(0, 0.085, 1, 1))
     fig.savefig(output_dir / "fig_frontier_v2.pdf")
     if output_dir == DIR:
         fig.savefig(output_dir / "fig_frontier_v2.png", dpi=150)
@@ -119,7 +121,7 @@ def frontier(results: dict[str, dict[str, Panel]], output_dir: Path = DIR) -> No
 
 
 def main(output_dir: Path = DIR) -> None:
-    results = {source: cast(dict[str, Panel], panels(source)) for source in (EPOCH, EXPANDED, VETO, EXTRA)}
+    results = {source: cast(dict[str, Panel], panels(source)) for source in (EPOCH, MATCHED, EXPANDED, VETO, EXTRA)}
     output_dir.mkdir(parents=True, exist_ok=True)
     if output_dir == DIR:
         table(results)
