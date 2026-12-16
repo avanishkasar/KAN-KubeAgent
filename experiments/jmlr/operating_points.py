@@ -37,6 +37,14 @@ EXPANDED_POLICY = GRID_ARCHIVES[-1][0]
 FIXED_FRACTION_POLICY = "Fixed-fraction stop"
 CAP_FRACTIONS = (0.25, 0.50, 0.75)
 CAP_COUNT = 21
+FIXED_CAP_KEY = "patience_fixed_caps"
+
+
+def reported_cap_indices(caps: list[float], upper: float) -> tuple[int, ...]:
+    return tuple(
+        min(range(len(caps)), key=lambda i: abs(caps[i] - fraction * upper))
+        for fraction in CAP_FRACTIONS
+    )
 
 
 class Policy(TypedDict):
@@ -115,10 +123,7 @@ def render_markdown(
                     )
                 points[label] = series
 
-            for fraction in CAP_FRACTIONS:
-                index = min(
-                    range(CAP_COUNT), key=lambda i: abs(caps[i] - fraction * upper)
-                )
+            for index in reported_cap_indices(caps, upper):
                 cap = caps[index]
                 for policy, series in points.items():
                     saved, target_risk = series["saved"][index], series["risk"][index]

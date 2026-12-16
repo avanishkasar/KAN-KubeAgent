@@ -14,7 +14,7 @@ linearly onto x in [1, 100], and prefixes longer than 100 points are
 subsampled evenly (always keeping the last point).
 
 Usage (from the repository root):
-    python experiments/jmlr/lcpfn_scores.py
+    path/to/lcpfn_env/python experiments/jmlr/lcpfn_scores.py
 """
 from __future__ import annotations
 
