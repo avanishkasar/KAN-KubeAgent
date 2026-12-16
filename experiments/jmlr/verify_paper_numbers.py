@@ -22,6 +22,7 @@ PAIRED_REPORT = "figures/fixedcap_paired.md"
 PAIRED_MATCHED, PAIRED_EXPANDED = "phase2c_paired_union.json", "phase2c_paired_both.json"
 PAIRED_NONB_REPORT = "figures/fixedcap_paired_nonb.md"
 PAIRED_NONB_MATCHED, PAIRED_NONB_EXPANDED = "phase2c_paired_nonb_union.json", "phase2c_paired_nonb_both.json"
+PAIRED_ABS_REPORT, PAIRED_ABS = "figures/fixedcap_paired_abs.md", "phase2c_paired_abs.json"
 WIDE, FRACTION, PRECHELT, DELAY, NOWMT = (
     f"phase2c_{name}.json" for name in ("widepat", "relonly", "prechelt", "delay", "nowmt_rel")
 )
@@ -766,6 +767,35 @@ def check_paired_fixed_caps(audit: Audit, grid_report: list[str]) -> None:
                     if pd1_caps and all(risk.value is not None for risk in pd1_risks) else None,
                     ", ".join(s.source for s in pd1_risks))
     check_paired_nb_exclusion(audit, {risk: rows for (panel, risk), rows in points.items() if panel == LC})
+    check_paired_abs(audit)
+
+
+def check_paired_abs(audit: Audit) -> None:
+    from experiments.jmlr.fixedcap_paired import markdown
+
+    sources = f"{PAIRED_ABS_REPORT} regenerated from {PAIRED_ABS} and {PAIRED_EXPANDED}"
+    report = (RESULTS / PAIRED_ABS_REPORT).read_text(encoding="utf-8")
+    regenerated = markdown(archive(PAIRED_ABS), archive(PAIRED_EXPANDED), PAIRED_ABS, PAIRED_EXPANDED)
+    audit.assertion(0, "Absolute-count paired report matches both archives", True, report == regenerated, sources)
+    grid = key(PAIRED_ABS, "config", "patience_grid")
+    audit.assertion(0, "Absolute-count paired replay uses the abs grid", True,
+                    len(grid.value or []) == 100 and all(1 <= k <= 20 for k, _ in grid.value), grid.source)
+    rows = {}
+    for n, line in enumerate(regenerated.splitlines(), 1):
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if cells[0] in ("lobo/lcbench", "lobo/pd1"):
+            low, high = cells[6].strip("[]").split(", ")
+            rows.setdefault(cells[0], []).append((cells[1], float(cells[2]), float(cells[5]), float(low), float(high), n))
+    lc = rows.get("lobo/lcbench", [])
+    deltas = [r[2] for r in lc]
+    src = f"{PAIRED_ABS_REPORT} LOBO LCBench rows"
+    position = audit.sentence("Against absolute-count patience on the same paired", Evidence(min(deltas), src),
+                              Evidence(max(deltas), src), Evidence(len(lc), src), Evidence(0, src))
+    audit.assertion(position, "Every LCBench absolute-count interval is above zero", True,
+                    len(lc) == 6 and all(r[3] > 0 for r in lc), src)
+    zero = [r[1] for r in rows.get("lobo/pd1", []) if r[0].startswith("Capped") and r[3] <= 0 <= r[4]]
+    psrc = f"{PAIRED_ABS_REPORT} LOBO PD1 capped-regret rows containing zero"
+    audit.sentence("On LOBO PD1, the capped-regret intervals of that", Evidence(0, psrc), *(Evidence(c, psrc) for c in zero))
 
 
 def check_paired_nb_exclusion(audit: Audit, full_source: dict[str, list[PairedCap]]) -> None:
