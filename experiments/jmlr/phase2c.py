@@ -540,17 +540,8 @@ def main() -> None:
         ap.error("at most 3 workers (RAM budget)")
     result = json.loads(args.output.read_text(encoding="utf-8")) if args.output.is_file() else {}
     delay_control = {"policy": FIXED_DELAY, "budget_fractions": list(DELAYS)} if args.delay_control else None
-    config = result.get("config", {})
     drop = {w for w in args.exclude.split(",") if w}
-    completed = [p for p in result.get("panels", {}).values() if p.get("status") == "complete"]
-    if any((FIXED_CAP_KEY in p) != args.record_fixed_caps for p in completed):
-        ap.error("existing panels use a different --record-fixed-caps setting; choose a separate --output")
-    if result and args.record_fixed_caps and config.get("patience_grid") != [list(x) for x in L.PATIENCE]:
-        ap.error("existing output uses a different patience grid; choose a separate --output")
-    if result and args.record_fixed_caps and config.get("excluded_workloads") != sorted(drop):
-        ap.error("existing output uses different workload exclusions; choose a separate --output")
-    if result and (config.get("delay_control") != delay_control or bool(config.get("veto")) != args.veto):
-        ap.error("existing output has different delay-control or veto settings; choose a separate --output")
+    requested_panels = args.panels.split(",")
     prechelt = {
         "policy": PRECHELT,
         "gl_rule": "At each epoch, stop if 100 * (val_loss / best_so_far - 1) > alpha",
@@ -560,10 +551,7 @@ def main() -> None:
         "candidates": ([{"rule": "GL", "alpha": alpha} for alpha in GL_ALPHAS]
                        + [{"rule": "UP", "k": k, "s": s} for k, s in UP_SETTINGS]),
     } if args.prechelt else None
-    if result and result.get("config", {}).get("prechelt") != prechelt:
-        ap.error("existing output has a different Prechelt grid or flag; choose a separate --output")
-    cohort, sources, panels = build(args.exclude, prechelt=args.prechelt)
-    result.setdefault("config", {
+    config = {
         "x5": "x5_div_budget", "features": L.COLS, "gate_seeds": args.seeds,
         "methods": "Ridge (tau 5%, 1%), x5-only ridge, EBM, KAN hindsight (tau 5%, 1%), KAN rule labels; PySR omitted",
         "selection_rule": "Per risk and per 21 caps: max source saving s.t. source risk <= cap; ties lower risk",
@@ -575,12 +563,29 @@ def main() -> None:
         "patience_grid": [list(x) for x in L.PATIENCE],
         "bootstrap": f"{args.n_bootstrap} paired workload-then-configuration draws",
         "holm": "within (B, risk, fallback) and (A) families; plus across all risks for (B, full)",
-    })
+        "panels": sorted(set(requested_panels)),
+        "ebm": not args.no_ebm,
+        "record_fixed_caps": args.record_fixed_caps,
+    }
     if prechelt is not None:
-        result["config"]["prechelt"] = prechelt
+        config["prechelt"] = prechelt
     if delay_control is not None:
-        result["config"]["delay_control"] = delay_control
+        config["delay_control"] = delay_control
+    if result:
+        stored = result.get("config", {})
+        if not isinstance(stored, dict):
+            ap.error("existing output has invalid config; choose a separate --output")
+        changed = sorted((stored.keys() ^ config.keys()) |
+                         {k for k in stored.keys() & config.keys() if stored[k] != config[k]})
+        if changed:
+            ap.error(f"existing output has different or missing config fields: {', '.join(changed)}; "
+                     "choose a separate --output")
+        completed = [p for p in result.get("panels", {}).values() if p.get("status") == "complete"]
+        if any((FIXED_CAP_KEY in p) != args.record_fixed_caps for p in completed):
+            ap.error("existing panels use a different --record-fixed-caps setting; choose a separate --output")
+    result.setdefault("config", config)
     result.setdefault("panels", {})
+    cohort, _, panels = build(args.exclude, prechelt=args.prechelt)
     started = time.perf_counter()
     with TemporaryDirectory(prefix="phase2c-") as tmp:
         shared = vars(cohort).copy()
@@ -589,7 +594,7 @@ def main() -> None:
                 p = Path(tmp) / f"{k}.npy"
                 np.save(p, v, allow_pickle=False)
                 shared[k] = p
-        for name in args.panels.split(","):
+        for name in requested_panels:
             if result["panels"].get(name, {}).get("status") == "complete":
                 panel = result["panels"][name]
                 if args.veto and "selection_usage" not in panel:
