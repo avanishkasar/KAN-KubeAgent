@@ -1,0 +1,789 @@
+\documentclass{article}
+\usepackage{tmlr}
+\usepackage{amsmath,amssymb,booktabs,graphicx,placeins,xcolor}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\clip}{\operatorname{clip}}
+\title{Early Stopping Across Training Budgets with Budget-Relative Patience}
+\author{\name Anonymous Author}
+\hypersetup{pdftitle={Early Stopping Across Training Budgets with Budget-Relative Patience},pdfauthor={}}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In this study, we replay stopping on 5,242 curves from 54 workloads and select patience settings under source risk caps. Patience counts logged evaluations. On PD1, savings measure the fraction of recorded optimizer steps avoided. Replay assumes a known horizon and logging schedule. Completed PD1 traces supply retrospective proxies. Capped regret averages validation regret capped at 10\%, and the premature-stop rate is the share of curves with regret above 2\%. We designed the grid comparisons after inspecting earlier holdout results. On held-out Learning Curve Benchmark (LCBench) workloads, fraction-only and expanded-grid patience saved \(16.6\)--\(48.0\%\) of the recorded budget at the reported caps. Matched-count patience saved at most \(7.00\%\). Release-average risk stayed below all six displayed caps. Expanded-grid patience exceeded each cap on one to three of the 35 workloads. In this post hoc release holdout, budget-relative candidates changed which patience settings source calibration selected. Removing NAS-Bench-201 from calibration narrowed the savings advantage at each capped-regret cap on the same targets. Frontier area averages feasible savings across realized-risk thresholds. In six of eight overlapping panels, fraction-only and expanded-grid patience had the same displayed areas for both primary risks. Frontier-area differences and bootstrap ranges are descriptive. Standalone scores generally had lower observed frontier areas than expanded-grid patience. The veto results measure the combined policy, and the learned score's incremental contribution remains unresolved. Percentile-based contrasts in the original four-feature fits were usually positive for loss plateau and time since improvement and negative for remaining budget.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+A run can continue spending its budget after its validation loss has reached its minimum.\footnote{Large language models (Claude and Codex) assisted with drafting and editing the text, writing analysis code, and checking reported numbers against archived results. The author designed the study, verified the results, and takes full responsibility for the content.} Patience addresses this problem by stopping after consecutive checks without a sufficiently large decrease in loss \citep[Section~4.3]{adriaensen2023}. \citet{prechelt1998} studies related validation-based stopping rules. A count measured in logged evaluations has a different meaning on a short schedule and a long one. That difference matters when a policy is tuned on archived runs and applied to a new benchmark with a different budget or evaluation cadence.
+
+\citet[PDF p.~13]{vinod2023} set a fixed patience count for a single training budget, using 10\% of the planned epochs to choose it. In one electroencephalography (EEG) study, \citet[Appendix~C.3]{truong2026} replay a 10\% patience rule on completed runs with unequal checkpoint budgets, without a fixed-patience comparator or cross-benchmark tuning. We compare the observed savings and risk of budget-relative and absolute-count patience on archived release holdouts under the same source-risk caps.
+
+Completed runs provide supervision for a learned stopping rule. We label each prefix with the improvement that remained under the recorded training schedule. At each scheduled replay check, a gate estimates that score from the prefix and compares it with a threshold. A symbolic Kolmogorov--Arnold network (KAN) \citep{liu2025kan} lets us describe how the historical scores vary with patience-related features under percentile perturbations. Ridge regression provides a simple learned comparator. Either score can also serve as a veto that delays a proposed patience stop.
+
+Source risk caps bound mean risk over source curves. When no setting meets the cap, full-budget fallback uses the entire recorded budget. Least-risk fallback selects the candidate with the lowest source risk, which can exceed the cap. This focused retrospective study replays leave-one-workload-out (LOWO) and leave-one-benchmark-out (LOBO) splits. We designed expanded-grid patience and the later controls after inspecting earlier target results. On LOBO LCBench, the exploratory KAN veto gain estimates declined in the rerun without the Workshop on Machine Translation (WMT) workload, which also reassigned folds (Section~\ref{sec:wmt-sensitivity}). We use each run's own best full-budget checkpoint as the reference, following the distinction between per-run stopping and discarding a candidate during search \citep{mohr2024}.
+
+\begin{itemize}
+\item We compare absolute-count and budget-relative patience under the same calibration protocol and report realized risk alongside savings at fixed source caps (Tables~\ref{tab:operating} and~\ref{tab:fixedcap-paired}).
+\item We report exploratory comparisons of standalone learned gates, learned vetoes, and fixed delay against expanded-grid patience.
+\item We describe percentile-based contrasts in the original fitted symbolic stopping scores (Appendix~\ref{app:symbolic}).
+\end{itemize}
+
+\section{Setup and protocol}
+\label{sec:protocol}
+\subsection{Decisions, checkpoint selection, and risk}
+A curve has budget \(T\) in logged evaluations and validation losses \(\ell_1,\ldots,\ell_T\). A policy stopping at evaluation \(t\) retains the earliest checkpoint attaining the running minimum \(b_t=\min_{j\le t}\ell_j\), where \(j\) indexes logged evaluations. The reference is the earliest checkpoint attaining \(b_T\). On the epoch-based cohorts, \(u_t=t\). On PD1, \(u_t\) is the optimizer step recorded at evaluation \(t\), so \(1-u_t/u_T\) is the fraction of recorded optimizer steps avoided. The percentage of the recorded budget saved per run is \(100(1-u_t/u_T)\). Decision cadence and patience are indexed by logged evaluations on every cohort.
+
+For a positive reference loss, validation regret in percent is \(r_t=100(b_t-b_T)/b_T\). We evaluate mean validation regret, the premature-stop rate (the percentage of curves with \(r_t>2\)), and mean capped regret \(\operatorname{mean}(\min(r_t,10))\). The per-curve clipping limit is \(10\%\). We also evaluate signed test-accuracy drop in percentage points, measured as accuracy at the full-budget validation-selected checkpoint minus accuracy at the retained checkpoint. The primary risks are capped regret and the premature-stop rate. They are bounded measures of the magnitude and frequency, respectively, of validation regret relative to the full-budget reference. Appendix~\ref{app:panels} gives full results for mean validation regret and signed test-accuracy drop. A few large-regret curves can dominate mean regret, and selection by test drop uses source test trajectories in an offline analysis. Full-budget fallback uses the full recorded trajectory.
+
+\subsection{Patience, learned scores, and vetoes}
+The patience rule checks the loss at each logged evaluation. It initializes its reference to the first loss. When the current loss is strictly below the reference multiplied by \(1-\delta\), the rule updates the reference and resets its counter. Here \(\delta\) is the relative minimum improvement. Otherwise it increments the counter and stops when the counter reaches the patience count. The absolute-count patience grid uses integer counts from 1 to 20 logged evaluations. Expanded-grid patience retains those absolute-count settings and adds settings at \(5\%\), \(10\%\), \(15\%\), \(20\%\), \(25\%\), \(30\%\), \(40\%\), and \(50\%\) of the evaluation budget. A fraction \(q\) gives count \(\max(1,\operatorname{round}(qT))\), with ties rounded to the nearest even integer.
+
+Let \(\tau\) denote the tolerance for remaining relative improvement. For a prefix ending at \(t\) on a completed source run, the remaining relative improvement \(g_t\) determines the hindsight target \(y_t\) through
+\begin{equation}
+g_t=\frac{\max(0,b_t-b_T)}{\max(|b_t|,10^{-8})},
+\qquad y_t=100\,\clip(1-g_t/\tau,0,1).
+\label{eq:hindsight}
+\end{equation}
+A score of 100 corresponds to a prefix that has already reached the full-budget minimum. Remaining gain at or above \(\tau\) gives a score of zero. The main tolerance is \(5\%\), with separate \(1\%\) variants for ridge and KAN. The tolerance sets the training target. The risk cap selects the stopping policy after fitting, and evaluation regret uses the full-budget loss as its denominator.
+
+Gates check at evaluation 4 and every 2 evaluations thereafter, strictly before the end of the budget. The four inputs lie in \([0,1]\).
+\begin{itemize}
+\item \textbf{Plateau \(P\).} Let \(a\) and \(z\) be the oldest and newest of the last 5 losses, using the entire prefix if shorter. The plateau feature is \(\clip(1-10\max(a-z,0)/(|a|+10^{-8}),0,1)\).
+\item \textbf{Oscillation \(O\).} The fraction of adjacent pairs of loss differences with opposite signs in the same window. Pairs with a zero difference enter the denominator and contribute no sign change.
+\item \textbf{Remaining budget \(B\).} The unused fraction \(1-u_t/u_T\).
+\item \textbf{Time since improvement \(D\).} The number of logged evaluations since the run first attained its current validation-loss minimum, divided by \(T\).
+\end{itemize}
+The seven-feature variant adds two counters for logged evaluations since a qualifying improvement, using relative thresholds of \(0.5\%\) and \(2\%\). We divide each counter by \(T\). The variant also adds recent best-loss gain over the last \(10\%\) of the budget. Each counter uses its own reference, initialized to the first loss and updated only when that counter resets on a qualifying improvement.
+
+We fit learned stopping scores to the hindsight targets and use an additional KAN for the hand-written reference rule. Standalone gates stop as soon as the score at a scheduled check meets the threshold.
+
+The veto can accept a patience proposal immediately, including between scheduled checks, if the most recent gate score meets the veto threshold. If no gate score is available when patience proposes a stop, or if the latest score falls below the veto threshold, the veto waits for the first subsequent check that meets the threshold. If none qualifies, training continues to the full budget unless the common failure stop intervenes. The KAN veto uses the mean score of five gate seeds.
+
+\subsection{Source calibration and target evaluation}
+Within each outer split, every method uses the same selection rule. For each risk and each of 21 equally spaced source caps, we pick the candidate with the highest mean source savings among those whose mean source risk is at or below the cap. Ties favor lower risk. If the eligible set is empty, the policy runs to the full budget. The secondary least-risk fallback picks the candidate with the lowest source risk, breaking ties toward higher savings. Either rule takes the lowest candidate index in grid order when the unrounded savings and risk are both equal.
+
+Learned source scores are out-of-fold predictions. Let \(K\) be the number of folds used to cross-fit source scores. We assign whole workloads round-robin, using \(K=3\) unless fewer workloads are available, in which case each forms its own fold. We score each source fold with a model fit on the other source folds. A separate all-source model scores target prefixes. The source scores supply the percentile thresholds and replay outcomes used for selection. For standalone KAN, we calibrate each of the five seeds separately and average each curve's outcomes across seeds before aggregating across curves. For the veto we calibrate the seed-mean score. Point estimates weight curves equally, and gate training weights source decision points equally.
+
+A results panel pairs a split scheme with a target cohort. The pooled panel uses workload-disjoint splits with all releases as its target cohort. For each source-cap index \(j\), we combine the held-out per-curve outcomes from all outer splits in the panel, using each split's own selected policy. We then compute mean savings \(s_j\) and mean risk \(r_j\) over those outcomes. The resulting operating points define one frontier per panel and risk. For thresholds \(c\) on realized target risk (target caps) in the grid \(\mathcal C\), the frontier area \(A\) is
+\begin{equation}
+ A=\operatorname{mean}_{c\in\mathcal C}
+       \max\bigl(\{0\}\cup\{s_j:r_j\le c\}\bigr),
+\label{eq:area}
+\end{equation}
+Here \(\mathcal C\) is an equally spaced grid of 201 target risk thresholds. Frontier area summarizes the realized trade-off among source-calibrated policies. It is expressed as a percentage of recorded budget saved, and differences between frontier areas are expressed in percentage points. At each target threshold, the summary takes the largest savings among policies whose realized risk meets that threshold, or zero if none qualifies. A reported source cap selects one policy, whose realized target risk can exceed that cap. Table~\ref{tab:operating} reports realized risk and savings for policies chosen at fixed source caps. For descriptive evaluation, the target-selected envelope selects among common candidate slots after pooling outcomes. Source-cap calibration can select different slots in each split and seed.
+
+We use 5,000 paired bootstrap draws, sampling workloads and then configurations within workloads. All recording seeds for a given configuration stay together in each draw. We recompute the frontier using the same draw for both policies. The area statistic is discontinuous at target risk thresholds where crossing changes the maximum feasible savings. Frontier-area differences and their 95\% paired bootstrap percentile ranges are descriptive. The draws hold the fitted and source-selected policies fixed. Intervals for the locally recorded own v2 cohort (four workload clusters) and NAS-Bench-201 (one cluster) reflect limited between-workload information. At a fixed source cap, pointwise paired intervals quantify target-workload variation conditional on source-selected policies.
+
+Appendix~\ref{app:protocol-details} gives the model settings, candidate thresholds, eligibility rules, and resampling details.
+
+\section{Data and splits}
+\begin{table}[t]
+\centering
+\caption{Recorded cohorts. Evaluations correspond to epochs outside PD1. NAS-Bench-201 is a neural architecture search benchmark.}
+\label{tab:data}
+\begin{tabular}{lrrl}
+\toprule
+Cohort & Workloads & Curves & Logged evaluations \\
+\midrule
+own v2 & 4 & 144 & 40 \\
+LCBench & 35 & 3,500 & 50 \\
+NAS-Bench-201 & 1 & 200 & 200 \\
+PD1 & 14 & 1,398 & 13--1,414 \\
+\midrule
+Total & 54 & 5,242 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+The own v2 cohort comprises convolutional neural networks (CNNs) trained with Adam on Fashion-MNIST, MNIST, and CIFAR-10. It also includes a multilayer perceptron (MLP) trained with stochastic gradient descent (SGD) on Fashion-MNIST. Each configuration uses recording seeds 0, 1, and 2. Validation and test splits are disjoint, and all 144 curves have complete test-accuracy trajectories. LCBench supplies 100 curves per dataset from the Auto-PyTorch \texttt{data\_2k.zip} archive \citep{zimmer2021}. We sample with seed 0 and retain evaluation indices 1--50. All 3,500 curves have complete test-accuracy trajectories. For NAS-Bench-201 \citep{dong2020}, we sample 200 CIFAR-10-valid architectures from the NATS-Bench topology archive \citep{dong2022nats} with seed 0. We use \texttt{NATS-tss-v1\_0-3ffb9-simple.tar} and take the lowest-numbered archived seed for each architecture. The long schedules for CIFAR-100 and ImageNet16-120 lack separate validation trajectories in this archive. The single disjoint test evaluation on CIFAR-10-valid is at the final epoch, leaving its test-accuracy frontier unavailable.
+
+For the PD1 Neural Net Tuning Dataset, a workload is a dataset, model, and batch-size tuple. The release includes the WMT translation workload and the One Billion Word Language Modeling Benchmark (LM1B) workload. PD1 uses a task-specific training-step budget in its learning-rate schedule \citep[Section~7.1, Equation~25]{wang2024}, and the \texttt{pd1.tar.gz} release records the optimizer step at each evaluation. We exclude trials marked divergent. For each retained trial, \(T\) is the number of logged evaluations. At evaluation \(j\), the fraction of training steps saved is \(1-u_j/u_T\), where \(u_j\) is the logged optimizer step. All completed trials within each of the 14 retained workloads share the same checkpoint sequence, so this mapping recovers a common workload schedule retrospectively. Replay treats the completed trace's terminal step and evaluation sequence as proxies for a training-step budget and schedule available at launch. The divergent trials account for 5,715 of 33,383 trials in the 14 retained workloads, so PD1 results are conditional on completed trials.
+
+We retain completed trials with at least 10 evaluations and finite validation cross-entropy trajectories, deduplicate optimizer configurations within each workload, and sample up to 100 configurations per workload by deterministic hash ordering with seed 0. We retain workloads with at least 20 eligible distinct optimizer configurations. Eight workloads comprising 800 curves have complete test-accuracy trajectories. The other workloads contribute validation outcomes. Table~\ref{tab:data} summarizes the cohorts.
+
+LOWO trains and calibrates on the other workloads within the same benchmark. NAS-Bench-201 has a single eligible workload and therefore contributes only to LOBO and pooled evaluation. LOBO trains and calibrates on the other benchmark releases. The pooled evaluation uses five workload-disjoint folds formed by round-robin assignment within each benchmark. A LOBO split separates benchmark releases and recorded runs while allowing overlap in underlying datasets.
+
+\section{Results}
+\subsection{Patience savings and realized risk at fixed source caps}
+At each of the six reported source caps on LOBO LCBench, fraction-only and expanded-grid patience save \(16.6\)--\(48.0\%\) of the recorded budget with realized risk below the cap. At those caps, absolute-count patience saves nothing, wide absolute-count patience saves at most \(5.2\%\), and fixed-fraction stopping saves at most \(10.0\%\). Matched-count patience saves at most \(7.00\%\), with realized risk below the cap at each point (Table~\ref{tab:matched-operating}). Fraction-only patience saves more at every reported cap. Caps apply separately to each release-average calibration metric. Individual target workloads can exceed them. Table~\ref{tab:lcbench-caps} gives the savings, realized risk, and number of workloads above each cap for both source mixtures.
+
+Across the reported LOBO LCBench caps, expanded-grid patience saves \(16.6\) to \(41.0\) percentage points more than matched-count patience with the full source mixture (Table~\ref{tab:fixedcap-paired}). All six pointwise paired \(95\%\) LCBench savings intervals are above zero, conditional on source-selected policies. At the 0.25\% LOBO LCBench capped-regret source cap, expanded-grid patience saves 30.66\% at 0.092\% realized risk, while matched-count patience saves zero at zero risk. Source calibration selects 40\% patience in the expanded grid, which rounds to a count of 20 on every LCBench target curve. The matched-count grid offers the same count and minimum-improvement setting, and source calibration selects a count of 60 from that grid. The LOBO PD1 capped-regret savings intervals include zero at all three caps. On LOBO PD1, expanded-grid patience exceeds every displayed premature-stop cap. Across the full-source paired comparisons, the expanded-grid P90 for uncapped validation regret is at most \(1.22\%\), and its maximum reaches \(165.40\%\) on LOBO LCBench and \(41,325.17\%\) on LOBO PD1. The largest PD1 regrets come from curves with very high early validation losses that fell sharply later.
+
+Recalibrating both grids without the 200-epoch NAS-Bench-201 source workload keeps the same 3,500 LCBench target curves. The expanded grid still selects budget-fraction settings, with all paired savings intervals above zero. The savings advantage is smaller at each capped-regret cap after the exclusion (Table~\ref{tab:fixedcap-nb-exclusion}). Expanded-grid patience has higher realized capped regret at each of those caps. At the 0.25\% capped-regret cap, the savings difference shrinks from 30.66 to 19.26 percentage points. Both grids' release-average risks stay below all six displayed caps. At the 0.75\% capped-regret source cap, expanded-grid patience saves 53.72\% of the recorded budget and has release-average capped regret of 0.617\%. Its mean capped regret exceeds the cap on 7 of 35 workloads, and its largest per-curve uncapped regret is 1,594.76\%. Matched-count patience saves 27.58\%, has release-average capped regret of 0.133\%, and exceeds the cap on 1 of 35 workloads. Its largest per-curve uncapped regret is 165.40\%.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Fixed source caps on held-out LCBench under full-budget fallback. Savings and realized risk are release means in percent. The last column for each grid counts how many of the 35 workloads had mean risk above the source cap before rounding. The target curves are identical in both sections.}
+\label{tab:lcbench-caps}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+& & \multicolumn{3}{c}{Matched-count patience} & \multicolumn{3}{c}{Expanded-grid patience} \\
+\cmidrule(lr){3-5}\cmidrule(l){6-8}
+Risk & Cap (\%) & Saved & Risk & Above & Saved & Risk & Above \\
+\midrule
+\multicolumn{8}{l}{\textit{Full source mixture}} \\
+Capped regret & 0.25 & 0.00 & 0.000 & 0 & 30.66 & 0.092 & 1 \\
+Capped regret & 0.50 & 3.65 & 0.000 & 0 & 40.42 & 0.218 & 2 \\
+Capped regret & 0.75 & 7.00 & 0.000 & 0 & 48.01 & 0.422 & 3 \\
+Premature-stop rate & 1.25 & 0.00 & 0.000 & 0 & 16.57 & 0.114 & 1 \\
+Premature-stop rate & 2.50 & 0.00 & 0.000 & 0 & 30.66 & 0.571 & 2 \\
+Premature-stop rate & 3.75 & 0.00 & 0.000 & 0 & 30.25 & 1.114 & 3 \\
+\midrule
+\multicolumn{8}{l}{\textit{Source mixture excluding NAS-Bench-201}} \\
+Capped regret & 0.25 & 15.59 & 0.010 & 0 & 34.86 & 0.138 & 4 \\
+Capped regret & 0.50 & 21.56 & 0.065 & 1 & 48.01 & 0.422 & 5 \\
+Capped regret & 0.75 & 27.58 & 0.133 & 1 & 53.72 & 0.617 & 7 \\
+Premature-stop rate & 1.25 & 3.65 & 0.000 & 0 & 26.00 & 0.486 & 3 \\
+Premature-stop rate & 2.50 & 14.66 & 0.143 & 0 & 30.25 & 1.114 & 4 \\
+Premature-stop rate & 3.75 & 17.71 & 0.314 & 0 & 40.42 & 1.457 & 4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Absolute-count patience can leave no feasible source setting}
+On NAS-Bench-201, whose budget is 200 epochs, patience of 20 logged evaluations has a minimum premature-stop rate of 93\% across the tested \(\delta\) values. The lowest capped regret across that grid is 8.7\%, above the maximum cap of \(1\%\). When LCBench is held out, NAS-Bench-201 is part of the source mixture. On that mixture the absolute-count patience grid produces no eligible setting for either primary risk. At every corresponding cap, the fallback uses the full budget and saves zero on held-out LCBench.
+
+Adding budget-relative settings lets the patience count scale with the run's evaluation budget. On held-out LCBench, frontier areas for capped regret and the premature-stop rate under patience rise to 42.3 and 32.4, compared with 24.5 and 13.1 percent for the four-feature hindsight KAN (\(\tau=5\%\)). Figure~\ref{fig:frontier} shows the realized savings and risk across the source cap grid. Table~\ref{tab:grid} gives the patience-grid ablation across panels.
+
+A cap used to select a policy on the source provides no guarantee on target risk. At the reported source caps in the four displayed panels, mean target risk exceeded the source cap in 8 of 24 panel--risk--cap cells for expanded-grid patience. It exceeded the cap in 7 of 24 cells for the four-feature hindsight KAN (\(\tau=5\%\)) (Table~\ref{tab:operating}). Across all eight panels at the same caps, the counts are 25 of 48 and 20 of 48. The counts are descriptive because cells share target curves. On held-out LCBench, the fixed-cap comparisons show some of the frontier-area gains. Both vetoes save more than expanded-grid patience at the 1.25\% and 3.75\% premature-stop source caps while staying below those caps. Neither saves more at the sampled capped-regret caps.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_frontier_v2.pdf}
+\caption{Source-cap operating points for LOBO LCBench with full-budget fallback. Each line follows source-calibrated policies over the source risk caps. Upper panels show recorded budget saved on the target in percent, and lower panels show realized target risk. Both risk axes use percent. The regret axis uses a per-curve cap of 10\%, and the premature-stop rate counts curves above 2\% regret. The diagonal marks where mean target risk equals the source cap. The dashed gray line shows absolute-count patience, the dotted purple line shows matched-count patience, and the solid gray line shows expanded-grid patience. The KAN veto uses four features.}
+\label{fig:frontier}
+\end{figure}
+
+\subsection{Budget-relative units and grid coverage}\label{sec:unit-reach}
+We replay two exploratory control grids on the evaluated benchmarks with source-calibrated patience, full-budget fallback, and the same cross-fitted (\(K=3\)) protocol for the learned gate. The wide absolute-count grid extends counts 1--20 with \(25,30,40,50,60,80,100,150,200,300,500,700\), so its largest absolute count is comparable to the largest count produced by a budget fraction across all runs. The fraction-only grid uses the eight budget fractions from expanded-grid patience. Both controls pair each setting with the same relative minimum improvements, \(\delta\in\{0\%,0.1\%,0.5\%,1\%,2\%\}\).
+
+On LOBO LCBench, widening the absolute-count grid raises frontier areas for capped regret and the premature-stop rate from \(0.0/0.0\) to \(12.0/2.7\). The fraction-only grid reaches \(42.3/32.4\) on LOBO LCBench. Fraction-only and expanded-grid patience had the same displayed areas on both primary risks in six of eight overlapping panels (Table~\ref{tab:controls}). On LOWO own v2, fraction-only patience gives higher frontier areas for capped regret and the premature-stop rate than expanded-grid patience (\(33.3/27.5\) versus \(32.4/19.5\)). On LOWO LCBench its areas are slightly lower (\(45.4/39.5\) versus \(45.6/39.9\)). On LOBO PD1, adding the absolute-count settings yields a signed test-accuracy-drop frontier area of \(33.1\%\), compared with \(21.0\%\) for fraction-only patience. This descriptive grid comparison uses source test trajectories for calibration and averages signed accuracy changes over the 800 target curves with complete test coverage. The four-feature KAN remains ahead of wide absolute-count patience on both risks in LOBO LCBench and the pooled panel.
+
+A third control fixes patience at 10\% of the budget with \(\delta=0\), an untuned control motivated by the precedent discussed in Section~\ref{sec:intro}, under the same source calibration and fallback. In most panel--risk combinations its source risk exceeds most source caps, so selection falls back to the full budget. Its frontier areas for capped regret and the premature-stop rate are \(0.0/0.0\) on LOBO LCBench and at most \(20.0/1.8\) in any panel (LOWO LCBench), against \(45.6/39.9\) there for expanded-grid patience. In these replays, the untuned 10\% rule with \(\delta=0\) has lower frontier areas than patience with the budget fraction and \(\delta\) selected on source curves. This comparison is descriptive.
+
+The fourth control sets the stopping time before training. It stops at evaluation \(\lceil qT\rceil\), with \(q\in\{0.05,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.7,0.8,0.9\}\) selected on the source under the same caps and fallback. Validation loss still determines which checkpoint is retained. On LOBO NAS-Bench-201, fixed-fraction stopping trails expanded-grid patience on capped regret and ties on the premature-stop rate. On LOBO LCBench its frontier areas for capped regret and the premature-stop rate are \(9.7/0.0\) against \(42.3/32.4\).
+
+On every LOBO panel, source calibration of expanded-grid patience selects a budget-fraction setting on both primary risks at each reported source cap. Under LOWO, selections vary across outer splits, and the replay archives record the per-split choices.
+
+The matched-count grid uses the 47 absolute counts obtained by applying the fraction-only grid to every archived evaluation horizon, with the same rounding rule and \(\delta\) settings. For each split and source cap, the matched-count grid selects a global count if a setting qualifies. A calibrated fraction can assign different counts to runs of different horizons under the same setting. On LOBO LCBench, matched-count patience yields frontier areas for capped regret and the premature-stop rate of \(12.0/2.7\), versus \(42.3/32.4\) for both fraction-only and expanded-grid patience and \(0.0/0.0\) for the original absolute-count grid. It recovers less than half the fraction-only gain over the original grid on both primary risks for LOBO own v2, LOBO PD1, LOWO PD1, and the pooled panel. On LOBO NAS-Bench-201, all patience grids tie on the premature-stop rate. On capped regret, the matched-count and original absolute-count grids tie. Within each of LOWO LCBench and LOWO own v2, all runs share a horizon, so each fraction is equivalent to its rounded fixed count. The matched-count grid also offers counts induced by other horizons. It slightly exceeds expanded-grid patience on both primary risks on LOWO LCBench and on capped regret on LOWO own v2, where the grids tie on the premature-stop rate (Table~\ref{tab:controls}). In this post hoc release holdout, budget-relative candidates changed the patience settings selected on the source. The savings advantage persisted on the same targets and shrank at each capped-regret cap after removing NAS-Bench-201 from calibration. Release, horizon, and logging cadence co-vary across benchmarks, so this post hoc comparison leaves the effect of horizon alone unresolved.
+
+\subsection{Standalone comparisons on the primary risks}
+Standalone hindsight scores generally have lower observed frontier areas than expanded-grid patience on capped regret and the premature-stop rate. Appendix~\ref{app:lcpfn} reports the exploratory learning-curve prior-data fitted network (LC-PFN) final-accuracy control. We compare expanded-grid patience with the adapted GL/UP rules of \citet{prechelt1998} under the same cross-fitted (\(K=3\)) protocol with full-budget fallback. Source calibration jointly considers 9 generalization-loss (GL) thresholds and 28 successive-increase (UP) settings in a single candidate family. The UP rule stops after successive strict increases in strip-end validation loss. On LOBO LCBench, the adapted GL/UP frontier areas differ from expanded-grid patience by \(-26.6\) percentage points for capped regret and \(-19.9\) for the premature-stop rate (Table~\ref{tab:prechelt}).
+
+Table~\ref{tab:main} summarizes the frontier-area differences for the standalone KANs and the exploratory veto.
+
+The LOBO NAS-Bench-201 intervals reflect resampling of CIFAR-10-valid architectures within a single workload. Appendix~\ref{app:panels} gives the other risks and uncertainty by panel. Tables~\ref{tab:lowo-own-v2}, \ref{tab:lowo-lcbench}, and \ref{tab:lowo-pd1} give the LOWO results. Tables~\ref{tab:lobo-own-v2}, \ref{tab:lobo-lcbench}, \ref{tab:lobo-pd1}, and \ref{tab:lobo-nasbench201} give the LOBO results, and Table~\ref{tab:pooled} gives the pooled results.
+
+\subsection{Standalone gates with patience-style inputs}
+The time-since-improvement feature resets at every new validation-loss minimum. Patience with a positive relative minimum improvement can keep counting through a series of small improvements. The added counters track qualifying improvements, and the recent-gain feature measures how much the running minimum has changed. The seven-feature run has smaller estimated deficits on capped regret and the premature-stop rate than the four-feature run on held-out LCBench and on both PD1 panels. We did not test the difference between the four- and seven-feature runs. On PD1, the seven-feature KAN has deficits on capped regret and the premature-stop rate under both holdout schemes. On LOBO PD1 they move to \(-2.3\) and \(-2.6\), and on LOWO PD1 to \(-3.6\) and \(-4.6\). On LOBO LCBench the seven-feature KAN still trails by 9.8 and 6.9 percentage points, and seven-feature ridge trails by 11.0 and 4.7. On secondary mean regret, the seven-feature KAN gains 3.7 percentage points in frontier area over a zero-savings expanded-grid patience frontier on LOBO LCBench. The comparison evaluates these features together.
+
+\subsection{Vetoes, fixed delay, and sensitivity}
+\label{sec:wmt-sensitivity}
+The exploratory fixed-delay control uses no learned score. When patience proposes a stop, the control waits until the first scheduled gate check at or after \(t+qT\), where \(t\) is the proposal index and \(q\in\{0.05,0.1,0.2,0.4\}\). The delay uses evaluation indices on every cohort, including PD1. Eligible checks use the gate cadence described in Section~\ref{sec:protocol}. The common failure stop or the end of the run can terminate the wait earlier. Source calibration can select plain patience or a patience setting with a delay.
+
+For capped regret and the premature-stop rate, fixed delay stays within 0.6 percentage points in frontier area of expanded-grid patience in every panel (Table~\ref{tab:delay-control}). On LOBO LCBench, fixed delay gains \(7.6\) percentage points in frontier area on secondary mean regret over expanded-grid patience, and both vetoes gain \(0.0\). On LOBO LCBench, for capped regret and the premature-stop rate, respectively, the KAN veto gains \(+2.2\) and \(+4.4\) percentage points, and the ridge veto gains \(+2.0\) and \(+4.2\). On LOBO own v2, both vetoes have lower frontier area for the premature-stop rate, by \(2.3\) percentage points for KAN and \(2.4\) for ridge.
+
+On LOBO own v2, the KAN veto changes the frontier areas for mean regret and the premature-stop rate by \(+4.1\) and \(-2.3\) percentage points in this exploratory panel of four workloads. The seven-feature KAN veto has frontier-area differences of \(+2.5\) for capped regret and \(+4.6\) for the premature-stop rate on LOBO LCBench, in percentage points. On LOBO own v2, the seven-feature KAN veto changes the frontier area for the premature-stop rate by \(-2.7\) percentage points.
+
+The exploratory cadence-only control evaluates patience at every logged evaluation and defers a proposed stop until the first scheduled gate check at or after the proposal, subject to the common failure stop and the run budget. A veto can accept an off-cadence proposal immediately using the score from the preceding gate check. On LOBO LCBench this timing change alone raises the frontier area for the premature-stop rate by \(3.5\) percentage points and lowers capped-regret area by \(0.9\) percentage points against expanded-grid patience. The calibrated KAN veto policy gained \(4.4\) percentage points in premature-stop frontier area against expanded-grid patience in its replay. The veto result measures the combined policy. The learned score's incremental contribution remains unresolved because the veto and score-free control allow different stop times and can select different patience settings. Estimating that contribution would require a score-free control with the veto's stop opportunities and patience candidates. Elsewhere, gate-check timing changes the frontier area of expanded-grid patience by at most \(0.8\) percentage points for either primary risk.
+
+For a fixed proposal, the veto can only delay the patience stop. The calibrated veto family can select a different underlying patience setting for the same source cap. The own v2 result illustrates why delaying a fixed proposal and changing the selected policy have different implications on the target. Each comparison uses expanded-grid patience as the reference.
+
+With \(K=5\) and expanded-grid patience, the KAN differences on LOBO LCBench are \(-19.0\) for capped regret and \(-19.6\) for the premature-stop rate, compared with \(-17.8\) and \(-19.3\) at \(K=3\). KAN veto differences remain positive on that panel (\(+2.2\) and \(+4.1\) at \(K=5\)). The ridge veto's capped-regret gain on that panel falls from \(2.0\) percentage points at \(K=3\) to \(0.0\) at \(K=5\). The pooled KAN differences remain negative (\(-10.9\) on both risks), with KAN veto differences of \(-0.3\) and \(+0.1\). The \(K=5\) LOBO PD1 run stopped because the spline fit was singular. The expanded-grid sensitivity covers the two completed panels.
+
+We repeated the WMT exclusion with cross-fitted calibration (\(K=3\)) and expanded-grid patience. The exclusion is global and removes WMT from both source and target sets wherever it appears. The LOBO PD1 target count falls from 1,398 to 1,298, and the LOWO PD1 and pooled target sets also lose their WMT curves. On LOBO LCBench, only the sources change and all 3,500 target curves remain. WMT supplies about 46\% of the source decision points in that panel. Its removal changes the training and calibration mixtures and reassigns round-robin folds. On LOBO LCBench, the KAN veto gains decreased from \(+2.2\) and \(+4.4\) percentage points of frontier area for capped regret and the premature-stop rate to \(+0.0\) and \(+0.2\) in this exploratory rerun. We did not test the difference between the original and rerun estimates.
+
+Standalone KAN still trailed expanded-grid patience in LOBO PD1, LOWO PD1, the pooled panel, and LOBO LCBench. The capped-regret differences were \(-17.9\), \(-13.3\), \(-8.1\), and \(-20.8\). The differences for the premature-stop rate were \(-16.1\), \(-11.9\), \(-8.1\), and \(-16.6\).
+
+WMT accounts for about 54\% of PD1 decision points. Removing WMT in the earlier in-sample, absolute-count sensitivity moved the LOBO PD1 capped-regret difference for hindsight KAN from \(+9.4\) to \(+2.5\). The same exclusion moved the LOBO LCBench capped-regret difference for hindsight KAN from \(+26.8\) to \(+27.1\) under that protocol.
+
+\section{The learned rule}
+In historical four-feature hindsight fits, percentile-based score contrasts were usually positive for plateau and time since improvement and negative for remaining budget. Oscillation contrasts varied in direction (Figure~\ref{fig:formula}). Appendix~\ref{app:symbolic} gives the formula, the comparison with rule-label fits, and the score rank-agreement analysis.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_formula.pdf}
+\caption{Partial dependence for four-feature KANs with budget-scaled time since improvement. From left to right, the horizontal axes vary loss plateau, oscillation, remaining budget, and time since improvement divided by budget. The vertical axis shows the change in mean stop score, in score points, relative to the mean score at that input's 5th percentile. The horizontal zero line marks equality with that reference mean. Scores are clipped to \([0,100]\) before averaging over the reference sample of observed decision points from own v2, LCBench, NAS-Bench-201, and PD1. Blue denotes fits to hindsight labels, and orange denotes fits to rule labels. Lines give medians and bands give the 10th--90th percentiles over 310 formulas per label type. Varying one input can produce combinations outside the observed joint support.}
+\label{fig:formula}
+\end{figure}
+
+\section{Related work}\label{sec:related}
+\citet{prechelt1998} studies validation-based early-stopping criteria and their training-time trade-offs. \citet{mohr2024} distinguish stopping a converging learner from discarding a candidate that is unlikely to be best. Successive halving and Hyperband allocate resources among competing candidates \citep{jamieson2016,li2018}. Bayesian optimization with Hyperband (BOHB) combines that allocation with model-based search \citep{falkner2018}. The asynchronous successive halving algorithm (ASHA) promotes promising configurations across the search \citep{li2020asha}. Progressive asynchronous successive halving (PASHA) adapts the maximum resource allocation \citep{bohdal2023}. Freeze-thaw Bayesian optimization uses partial curves to decide whether to start or resume configurations \citep{swersky2014freeze}. The dynamic hyperparameter optimization method DyHPO learns which configuration to train further \citep{wistuba2022}. \citet{guan2025} examine how metric choice affects candidate pruning during hyperparameter optimization. Here, we decide when to stop a single run and evaluate the decision against that run's own full-budget reference. GradStop uses training gradients for single-run stopping \citep{jamshidi2025gradstop}. Our comparison uses logged validation trajectories and reports test accuracy where complete checkpoint coverage is available.
+
+
+Learning-curve extrapolation estimates future performance from partial curves. \citet{domhan2015} fit extrapolation models to terminate poor configurations during hyperparameter optimization, and \citet{klein2017} use Bayesian neural networks for curve prediction. \citet{kadra2023} use power-law ensembles to guide multi-fidelity search. \citet{wistuba2020} learn to rank curves for early discarding. The learning-curve prior-data fitted network (LC-PFN) extrapolates learning curves \citep{adriaensen2023}. In-context freeze-thaw optimization uses a prior-data fitted network (PFN) as a surrogate to allocate budget across configurations \citep{rakotoarison2024}. Our ancillary LC-PFN adaptation estimates whether final validation accuracy exceeds the same run's best observed validation accuracy and calibrates a threshold on source curves (Appendix~\ref{app:lcpfn}). The published rule uses a cross-run incumbent. The replay's primary risks use lowest validation loss attained by the retained checkpoint. We fit the hindsight scores to a bounded transform of the remaining relative improvement in validation loss. KANs provide the edge-function representation used to inspect the fitted score \citep{liu2025kan}.
+
+\section{Limitations}
+The replay assumes that the policy retains the best validation checkpoint observed by the stopping time. Its savings estimates exclude timing, inference, and orchestration costs, as well as any changes to the training trajectory after an intervention. PD1 replay uses the completed trace's evaluation count and terminal step as proxies for a launch-known schedule. A different logging cadence could change the stopping outcomes, and we did not test this sensitivity. Censored runs need additional assumptions to supply hindsight labels, and filtering PD1 conditions the analysis on completed curves with enough validation evaluations. All 5,242 curves have finite validation losses and finite regret at every logged evaluation, so we excluded no stops for undefined validation regret.
+
+The single eligible NAS-Bench-201 workload leaves the bootstrap without information about between-workload variation. Signed test-accuracy drop uses only curves with complete test-accuracy trajectories. Different cadences and repeated datasets limit what a release-level holdout can establish about transfer to new domains. The caps constrain calibration on observed sources, and realized target risk can exceed them. Neither capped regret nor the premature-stop rate bounds worst-case uncapped validation regret. The bootstrap conditions on fitted and source-selected policies. Cross-fitting reduces reuse of training scores during calibration, while reduced-fold and full-source models can differ in score scale. We did not separately report how thresholds and policy selections vary across fold assignments.
+
+The seven-feature comparison adds both improvement counters and the recent-gain feature together. The exploratory WMT exclusion changes the training and calibration mixtures and the cross-fit fold assignments together. Formula analysis covers the original four-feature gate. The LC-PFN adaptation uses final validation accuracy, and the primary risks use the best attained validation loss. A cadence sensitivity study could replay the same traces at different logging cadences and compare patience in logged evaluations with patience in optimizer-step fractions where available.
+
+We designed expanded-grid patience and the later controls, including the seven-feature set and WMT exclusion, after inspecting earlier target results. A confirmatory comparison would freeze the grids, metrics, and caps before evaluating an untouched release.
+
+\section{Conclusion}
+On held-out LCBench, changing how patience was expressed on the source changed the settings selected for a common target horizon. The savings advantage persisted across the two source mixtures and narrowed at each capped-regret cap after excluding NAS-Bench-201. Standalone hindsight scores generally had lower observed frontier areas than expanded-grid patience under the tested objectives and decision schedules. Fraction-only and expanded-grid patience had the same displayed areas on both primary risks except on LOWO own v2 and LOWO LCBench. On LOBO PD1, the descriptive improvement in signed test-accuracy-drop frontier area from adding absolute-count settings applies to curves with complete test trajectories. On LOBO LCBench, the seven-feature standalone KAN trails expanded-grid patience on both primary risks. Its mean-regret gain and the fixed-delay gain both use a zero-savings expanded-grid patience frontier as the reference. The learned vetoes have exploratory primary-risk gains on that panel. The cadence control always defers to a scheduled check, while a veto can accept a proposal immediately using the most recent gate score. The separate comparisons against patience leave the score's incremental effect unmeasured. The KAN veto estimates declined in the rerun without WMT, which also reassigned folds. On LOBO own v2, the KAN veto changes the frontier areas for mean regret and the premature-stop rate by \(+4.1\) and \(-2.3\) percentage points in this exploratory four-workload panel. The original symbolic fits show percentile-based score contrasts for plateau, time since improvement, and remaining budget.
+
+These results describe replay on completed traces. Applying the rule prospectively would require knowing the evaluation budget and logging schedule at launch. PD1 replay uses the completed trace to approximate both the evaluation schedule and the training-step horizon for calculating savings. The fixed-cap results show how realized target risk can differ from the source cap (Tables~\ref{tab:operating} and~\ref{tab:fixedcap-paired}).
+
+\paragraph{Code and data availability.} The anonymous repository at \url{https://anonymous.4open.science/r/hindsight-kan-gate/} hosts replay code, converted curve subsets, and archived outputs. Table~\ref{tab:lcbench-caps} uses the workload records in \texttt{phase2c\_paired\_union.json} and \texttt{phase2c\_paired\_both.json} and their \texttt{paired\_nonb} counterparts. The LCBench and NAS-Bench-201 source repositories use the Apache License 2.0 and the MIT License, respectively. The PD1 data use the Creative Commons Attribution 4.0 International license.
+
+\bibliographystyle{tmlr}
+\bibliography{refs}
+
+\clearpage
+\appendix
+\section{Calibration and grid diagnostics}
+\label{app:historical}
+The historical in-sample run fits the score and calibrates thresholds on the same source decision points. The historical WMT exclusion uses that in-sample protocol and the absolute-count patience grid. No WMT curve has a complete test-accuracy trajectory.
+
+\paragraph{Adapted GL/UP rules of Prechelt.} The generalization-loss (GL) rule stops when validation loss exceeds the running best by more than \(\alpha\in\{0.5\%,1\%,2\%,3\%,5\%,10\%,20\%,30\%,50\%\}\). UP stops after \(s\in\{1,2,3,5\}\) consecutive strict increases in strip-end validation loss. We test strip lengths of \(1,2,3,5\) logged evaluations and strip lengths of \(5\%\), \(10\%\), and \(20\%\) of the evaluation budget. For fractional lengths, UP rounds the product of the fraction and the evaluation budget to the nearest integer, with ties to even and a minimum of one logged evaluation. UP evaluates loss at completed strip ends only, skipping any incomplete final strip. We omit the progress quotient (PQ) from the cross-benchmark replay because it requires training-loss strips, which are unavailable for the PD1 language-model workload LM1B.
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Exploratory patience-grid ablation for source-calibrated policies. Each cell gives the target frontier areas, in percent, for capped regret and the premature-stop rate, in that order. The four-feature KAN column uses the same cross-fitted comparator throughout.}
+\label{tab:grid}
+\begin{tabular}{lccc}
+\toprule
+Panel & Absolute-count patience & Expanded-grid patience & Four-feature KAN \\
+\midrule
+LOBO own v2 & $26.2/13.7$ & $33.3/29.4$ & $25.7/21.3$ \\
+LOBO LCBench & $0.0/0.0$ & $42.3/32.4$ & $24.5/13.1$ \\
+LOBO PD1 & $9.8/0.0$ & $36.8/26.6$ & $18.8/9.8$ \\
+Pooled & $14.5/1.2$ & $37.5/28.4$ & $26.0/16.1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[p]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\caption{Patience-grid controls with full-budget fallback. Matched-count patience uses the absolute counts induced by the fraction-only grid across archived horizons. The last columns compare the cross-fitted (\(K=3\)) four-feature KAN with patience on the indicated grid. Areas are in percent, and differences are in percentage points. Dashes mark unavailable target risk.}
+\label{tab:controls}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+ & \multicolumn{5}{c}{Patience frontier area (\%)} & \multicolumn{2}{c}{KAN minus patience (percentage points)} \\
+\cmidrule(lr){2-6}\cmidrule(l){7-8}
+Panel & Absolute-count & \shortstack{Wide\\absolute-count} & \shortstack{Matched-\\count} & Fraction-only & Expanded-grid & \shortstack{Wide\\absolute-count} & Fraction-only \\
+\midrule
+\multicolumn{8}{l}{\textit{Capped regret}} \\
+LOWO own v2 & $32.4$ & $32.9$ & $33.0$ & $33.3$ & $32.4$ & $-2.0$ & $-2.4$ \\
+LOWO LCBench & $45.6$ & $45.7$ & $45.7$ & $45.4$ & $45.6$ & $-11.2$ & $-10.9$ \\
+LOWO PD1 & $18.1$ & $19.2$ & $19.4$ & $36.3$ & $36.3$ & $+0.8$ & $-16.2$ \\
+LOBO own v2 & $26.2$ & $26.2$ & $26.3$ & $33.3$ & $33.3$ & $-0.6$ & $-7.6$ \\
+LOBO LCBench & $0.0$ & $12.0$ & $12.0$ & $42.3$ & $42.3$ & $+12.5$ & $-17.8$ \\
+LOBO PD1 & $9.8$ & $17.9$ & $15.4$ & $36.8$ & $36.8$ & $+0.9$ & $-18.0$ \\
+LOBO NAS-Bench-201 & $0.0$ & $0.0$ & $0.0$ & $1.4$ & $1.4$ & $0.0$ & $-1.4$ \\
+Pooled & $14.5$ & $14.4$ & $14.7$ & $37.5$ & $37.5$ & $+11.6$ & $-11.4$ \\
+\midrule
+\multicolumn{8}{l}{\textit{Premature-stop rate}} \\
+LOWO own v2 & $19.5$ & $19.5$ & $19.5$ & $27.5$ & $19.5$ & $+7.4$ & $-0.6$ \\
+LOWO LCBench & $38.5$ & $40.3$ & $40.2$ & $39.5$ & $39.9$ & $-18.4$ & $-17.6$ \\
+LOWO PD1 & $8.0$ & $12.2$ & $12.3$ & $25.4$ & $25.4$ & $-2.1$ & $-15.3$ \\
+LOBO own v2 & $13.7$ & $13.7$ & $13.7$ & $29.4$ & $29.4$ & $+7.7$ & $-8.0$ \\
+LOBO LCBench & $0.0$ & $2.7$ & $2.7$ & $32.4$ & $32.4$ & $+10.4$ & $-19.3$ \\
+LOBO PD1 & $0.0$ & $11.1$ & $8.7$ & $26.6$ & $26.6$ & $-1.3$ & $-16.8$ \\
+LOBO NAS-Bench-201 & $0.0$ & $0.0$ & $0.0$ & $0.0$ & $0.0$ & $0.0$ & $0.0$ \\
+Pooled & $1.2$ & $2.5$ & $3.0$ & $28.4$ & $28.4$ & $+13.6$ & $-12.2$ \\
+\midrule
+\multicolumn{8}{l}{\textit{Mean validation regret}} \\
+LOWO own v2 & $32.3$ & $32.8$ & $32.9$ & $33.2$ & $32.3$ & $-2.3$ & $-2.7$ \\
+LOWO LCBench & $37.9$ & $38.6$ & $38.6$ & $37.1$ & $37.9$ & $-27.6$ & $-26.2$ \\
+LOWO PD1 & $0.0$ & $2.9$ & $3.5$ & $16.2$ & $16.2$ & $+7.4$ & $-5.9$ \\
+LOBO own v2 & $0.0$ & $0.0$ & $0.1$ & $18.8$ & $18.8$ & $+20.5$ & $+1.7$ \\
+LOBO LCBench & $0.0$ & $0.0$ & $0.0$ & $0.0$ & $0.0$ & $+1.3$ & $+1.3$ \\
+LOBO PD1 & $0.0$ & $5.3$ & $5.3$ & $15.3$ & $15.3$ & $+4.0$ & $-6.0$ \\
+LOBO NAS-Bench-201 & $0.0$ & $0.0$ & $0.0$ & $0.0$ & $0.0$ & $0.0$ & $0.0$ \\
+Pooled & $0.0$ & $0.9$ & $0.9$ & $12.0$ & $12.0$ & $+5.5$ & $-5.6$ \\
+\midrule
+\multicolumn{8}{l}{\textit{Signed test-accuracy drop}} \\
+LOWO own v2 & $36.3$ & $36.3$ & $36.3$ & $35.7$ & $36.3$ & $-2.0$ & $-1.5$ \\
+LOWO LCBench & $35.4$ & $35.4$ & $35.4$ & $34.3$ & $35.4$ & $-2.3$ & $-1.2$ \\
+LOWO PD1 & $28.6$ & $29.0$ & $29.0$ & $24.4$ & $27.6$ & $+0.4$ & $+5.0$ \\
+LOBO own v2 & $34.6$ & $34.6$ & $34.6$ & $32.4$ & $34.6$ & $-5.7$ & $-3.5$ \\
+LOBO LCBench & $32.1$ & $32.4$ & $32.4$ & $29.9$ & $32.1$ & $+3.2$ & $+5.6$ \\
+LOBO PD1 & $34.7$ & $34.7$ & $34.8$ & $21.0$ & $33.1$ & $-4.8$ & $+9.0$ \\
+LOBO NAS-Bench-201 & -- & -- & -- & -- & -- & -- & -- \\
+Pooled & $34.4$ & $34.4$ & $34.4$ & $32.1$ & $33.4$ & $-0.8$ & $+1.5$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Source-calibrated adapted GL/UP rules of Prechelt with full-budget fallback under the cross-fitted (\(K=3\)) protocol. Each cell gives results for capped regret and the premature-stop rate, in that order. Frontier areas are in percent, and differences from expanded-grid patience are in percentage points.}
+\label{tab:prechelt}
+\begin{tabular}{lcc}
+\toprule
+Panel & Adapted GL/UP & GL/UP minus patience \\
+\midrule
+LOBO LCBench & $15.7/12.5$ & $-26.6/-19.9$ \\
+Pooled & $18.1/11.4$ & $-19.4/-17.0$ \\
+LOBO PD1 & $18.9/12.6$ & $-17.9/-14.0$ \\
+LOWO PD1 & $19.6/12.8$ & $-16.6/-12.5$ \\
+LOWO LCBench & $29.0/18.9$ & $-16.6/-20.9$ \\
+LOBO own v2 & $29.5/23.4$ & $-3.7/-6.0$ \\
+LOWO own v2 & $30.1/27.2$ & $-2.3/+7.7$ \\
+LOBO NAS-Bench-201 & $0.7/0.7$ & $-0.7/+0.7$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[p]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\caption{Frontier-area differences from expanded-grid patience with full-budget fallback, in percentage points. For evaluable risks, parentheses show the percentage of source selections that used the indicated delay or veto. We average equally over outer splits at each source cap, then over source caps. Full-budget fallbacks stay in the denominator. Dashes mark unavailable target risk.}
+\label{tab:delay-control}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Panel & Fixed delay & KAN veto & Ridge veto \\
+\midrule
+\multicolumn{4}{l}{\textit{Capped regret}} \\
+LOWO own v2 & $+0.2$ (42.9\%) & $-0.2$ (14.3\%) & $+0.4$ (42.9\%) \\
+LOWO LCBench & $0.0$ (1.4\%) & $+0.2$ (31.6\%) & $+0.4$ (38.2\%) \\
+LOWO PD1 & $-0.1$ (3.4\%) & $+0.4$ (44.6\%) & $-0.1$ (42.5\%) \\
+LOBO own v2 & $+0.1$ (4.8\%) & $-0.3$ (38.1\%) & $-0.3$ (33.3\%) \\
+LOBO LCBench & $0.0$ (4.8\%) & $+2.2$ (19.0\%) & $+2.0$ (9.5\%) \\
+LOBO PD1 & $+0.1$ (23.8\%) & $+0.3$ (23.8\%) & $+0.3$ (28.6\%) \\
+LOBO NAS-Bench-201 & $0.0$ (4.8\%) & $-0.1$ (57.1\%) & $0.0$ (38.1\%) \\
+Pooled & $-0.1$ (8.6\%) & $-0.3$ (39.0\%) & $+0.2$ (37.1\%) \\
+\midrule
+\multicolumn{4}{l}{\textit{Premature-stop rate}} \\
+LOWO own v2 & $-0.1$ (33.3\%) & $0.0$ (33.3\%) & $-0.1$ (33.3\%) \\
+LOWO LCBench & $+0.2$ (6.4\%) & $0.0$ (28.4\%) & $+0.2$ (34.1\%) \\
+LOWO PD1 & $+0.6$ (10.5\%) & $+0.1$ (52.7\%) & $-0.1$ (37.8\%) \\
+LOBO own v2 & $0.0$ (9.5\%) & $-2.3$ (38.1\%) & $-2.4$ (38.1\%) \\
+LOBO LCBench & $+0.1$ (19.0\%) & $+4.4$ (47.6\%) & $+4.2$ (23.8\%) \\
+LOBO PD1 & $-0.3$ (38.1\%) & $+0.3$ (23.8\%) & $+0.1$ (28.6\%) \\
+LOBO NAS-Bench-201 & $0.0$ (4.8\%) & $0.0$ (47.6\%) & $0.0$ (47.6\%) \\
+Pooled & $+0.1$ (12.4\%) & $+0.3$ (33.3\%) & $-0.2$ (36.2\%) \\
+\midrule
+\multicolumn{4}{l}{\textit{Mean validation regret}} \\
+LOWO own v2 & $+0.4$ (45.2\%) & $-0.1$ (19.0\%) & $+0.3$ (47.6\%) \\
+LOWO LCBench & $+0.3$ (4.6\%) & $+0.1$ (26.3\%) & $+0.3$ (27.3\%) \\
+LOWO PD1 & $+0.2$ (9.2\%) & $-1.6$ (34.0\%) & $-0.2$ (36.4\%) \\
+LOBO own v2 & $0.0$ (42.9\%) & $+4.1$ (23.8\%) & $+1.2$ (19.0\%) \\
+LOBO LCBench & $+7.6$ (95.2\%) & $0.0$ (0.0\%) & $0.0$ (0.0\%) \\
+LOBO PD1 & $+1.4$ (52.4\%) & $0.0$ (9.5\%) & $+1.6$ (14.3\%) \\
+LOBO NAS-Bench-201 & $0.0$ (4.8\%) & $0.0$ (52.4\%) & $0.0$ (76.2\%) \\
+Pooled & $+0.5$ (41.0\%) & $-5.2$ (38.1\%) & $-4.6$ (33.3\%) \\
+\midrule
+\multicolumn{4}{l}{\textit{Signed test-accuracy drop}} \\
+LOWO own v2 & $+0.3$ (65.5\%) & $+0.1$ (29.8\%) & $+0.6$ (60.7\%) \\
+LOWO LCBench & $+0.1$ (35.4\%) & $+2.1$ (85.2\%) & $+1.4$ (84.8\%) \\
+LOWO PD1 & $-0.1$ (6.5\%) & $-3.1$ (57.1\%) & $+1.6$ (49.0\%) \\
+LOBO own v2 & $0.0$ (9.5\%) & $+1.0$ (85.7\%) & $+1.0$ (81.0\%) \\
+LOBO LCBench & $+0.1$ (4.8\%) & $+2.0$ (66.7\%) & $+1.4$ (42.9\%) \\
+LOBO PD1 & $-1.5$ (38.1\%) & $+0.3$ (76.2\%) & $+0.8$ (66.7\%) \\
+LOBO NAS-Bench-201 & -- & -- & -- \\
+Pooled & $-0.1$ (10.5\%) & $+2.2$ (85.7\%) & $+1.5$ (78.1\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Symbolic score and rule-label comparison}
+\label{app:symbolic}
+A symbolic fit expresses the score as a composition of edge functions. As an illustration, take the four-feature hindsight formula archived for held-out LCBench, with budget-scaled time since improvement and seed 1. Its raw score is
+\begin{align}
+ f(P,O,B,D)={}&34.7861608281232 +54.918512998428P
+                 -7.11585794031212O \notag\\
+              &-48.8657836314802B+37.8506324255795D \notag\\
+              &-0.529361141267703(2.41647982597351-8.66368007659912B)^2 .
+\label{eq:formula}
+\end{align}
+Replay clips the score to \([0,100]\). In this fit, higher plateau and longer time since improvement increase the raw score. Remaining budget enters the score nonlinearly. This formula illustrates one archived fit and does not establish a common functional form across seeds, panels, or budgets.
+
+The hand-written \texttt{reference\_decision} rule labels a prefix 90 (stop) if \(P>0.85\) and either \(B<0.5\) or \(D>0.4\). If the stop condition fails, the rule assigns 50 (adjust learning rate) when \(P>0.55\) and \(O>0.4\), and 10 (continue) otherwise.
+
+The separate formula study covers 620 hindsight fits and 620 rule-label fits. The archive normalizes time since improvement by dividing by either 30 logged evaluations or the run's evaluation budget, then clipping to the unit interval. For each normalization and label type, five seeds across 62 outer splits yield 310 formulas. Every fit has a fully symbolic expression. The expanded hindsight expressions have a median of 6 terms. The empirical reference sample contains 1,000 observed decision points per benchmark and normalization. Each contrast changes one input from its 5th to its 95th percentile and averages the score difference over the other observed inputs. The varied input can form combinations outside the observed joint support. The archive classifies contrasts of at least five score points in magnitude by their sign. The plateau contrast is positive in 618 of 620 hindsight fits, with median \(+61\) score points. The time-since-improvement contrast is positive in 566 fits, with a median of \(+15\) score points. The remaining-budget contrast is negative in 599 fits, with a median of \(-23\) score points. Oscillation contrasts vary in direction. The rule-label fits have a smaller median time-since-improvement contrast of \(+3\) score points.
+
+On observed decision points, the median pairwise Spearman correlation of hindsight scores across seeds within a fold is 0.97, with a 10th percentile of 0.92. After averaging scores across seeds, the median pairwise Spearman correlation across folds within a panel is 0.99. Figure~\ref{fig:formula} shows the dependence for the budget-scaled subset. The stability analysis measures rank agreement for the original four-feature standalone score. Threshold agreement, expanded gates, and vetoes are outside its scope.
+
+\section{LC-PFN adaptation}
+\label{app:lcpfn}
+The exploratory LC-PFN adaptation predicts the probability that final validation accuracy exceeds the best observed in the same run. Its stopping score is 100 times one minus that probability. This final-accuracy proxy answers a different question from the primary risks, which measure regret in best attained validation loss. The source-calibrated grid includes score 95, corresponding numerically to the original default confidence of 0.95. The implementation uses validation accuracy where available, including on PD1, and maps progress linearly to the model's curve coordinates with subsampling for curves longer than 100 points. Under the historical absolute-count patience comparison, the signed test-accuracy-drop frontier trails patience on LOWO own v2 by 17.1 percentage points and on LOWO LCBench by 12.4. In the same comparison it gains \(14.9\) percentage points for capped regret and \(6.2\) percentage points for the premature-stop rate on LOBO LCBench and \(2.1\) percentage points for capped regret on LOBO NAS-Bench-201. On LOBO LCBench, the adapted LC-PFN frontier areas differ from expanded-grid patience by \(-27.4\) percentage points for capped regret and \(-26.2\) for the premature-stop rate. It gains \(3.5\) percentage points in mean-regret frontier area on LOBO LCBench, where patience has zero area. The original experiment uses a cross-run reference and evaluates search-level outcomes \citep{adriaensen2023}.
+
+\section{Earlier live experiment}
+An earlier Fashion-MNIST closed-loop prototype combined stopping and learning-rate changes. On 12 held-out configurations, the prototype used 302 of 480 planned epochs. Relative to matched full-budget uncontrolled runs, the prototype's mean relative change in best validation loss was \(+0.30\%\) (paired 95\% \(t\)-interval, \(-3.21\%\) to \(+3.81\%\)). Four of the 12 paired differences were zero. The two-sided Wilcoxon signed-rank test gave \(p=0.73\), with zero differences split between ranks. The matched Fashion-MNIST runs illustrate the combined stopping and learning-rate prototype. A live comparison of expanded-grid patience with the vetoes remains to be conducted.
+
+\clearpage
+\section{Detailed source-calibrated comparisons}
+\label{app:panels}
+The veto rows use the companion four-feature veto run. These tables use expanded-grid patience and full-budget fallback throughout.
+
+Under LOBO, the four-feature KAN trails expanded-grid patience on both primary risks for LCBench, PD1, and own v2. It also trails expanded-grid patience on both risks in the pooled panel (Table~\ref{tab:main}).
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Source-calibrated frontier-area differences from expanded-grid patience, in percentage points. Each cell gives results for capped regret and the premature-stop rate, in that order. Positive differences favor the named method.}
+\label{tab:main}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Split & Target & Four-feature KAN & Seven-feature KAN & KAN veto \\
+\midrule
+LOWO & own v2 & $-1.5/+7.4$ & $-4.6/-3.7$ & $-0.2/0.0$ \\
+LOWO & LCBench & $-11.1/-18.0$ & $-4.7/-8.2$ & $+0.2/0.0$ \\
+LOWO & PD1 & $-16.2/-15.3$ & $-3.6/-4.6$ & $+0.4/+0.1$ \\
+\midrule
+LOBO & own v2 & $-7.6/-8.0$ & $-5.0/-7.4$ & $-0.3/-2.3$ \\
+LOBO & LCBench & $-17.8/-19.3$ & $-9.8/-6.9$ & $+2.2/+4.4$ \\
+LOBO & PD1 & $-18.0/-16.8$ & $-2.3/-2.6$ & $+0.3/+0.3$ \\
+LOBO & NAS-Bench-201 & $-1.4/0.0$ & $+0.3/+0.7$ & $-0.1/0.0$ \\
+\midrule
+Pooled & All releases & $-11.4/-12.2$ & $-7.5/-12.1$ & $-0.3/+0.3$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:delay-control} reports both four-feature vetoes. Section~\ref{sec:wmt-sensitivity} reports the WMT exclusion rerun.
+
+\newcommand{\comparisoncaption}{The expanded-grid patience row gives frontier areas in percent. Other rows give paired differences from expanded-grid patience in percentage points. Brackets give descriptive 95\% paired bootstrap percentile intervals. Dashes mark unavailable results.}
+
+\begin{table}[htbp]
+\centering\small
+\caption{LOWO own v2. Full-budget fallback. \comparisoncaption}
+\label{tab:lowo-own-v2}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\textbf{Policy} & Capped regret & \shortstack{Premature-stop\\rate} & Mean regret & \shortstack{Signed test-\\accuracy drop} \\
+\midrule
+Expanded-grid patience & $32.4$ & $19.5$ & $32.3$ & $36.3$ \\
+KAN, 4 features & $-1.5\;[-6.3,3.1]$ & $+7.4\;[-7.8,27.2]$ & $-1.7\;[-6.9,3.1]$ & $-2.0\;[-5.2,0.6]$ \\
+Ridge, 4 features & $-2.4\;[-6.4,1.2]$ & $+3.9\;[-12.0,24.2]$ & $-3.0\;[-7.4,0.9]$ & $-0.8\;[-2.9,0.0]$ \\
+Additive EBM & $+1.3\;[-2.4,4.9]$ & $+10.5\;[-3.2,29.7]$ & $+0.7\;[-3.2,4.4]$ & $+0.4\;[-1.3,1.6]$ \\
+KAN, 7 features & $-4.6\;[-10.0,-0.9]$ & $-3.7\;[-21.2,18.1]$ & $-5.5\;[-11.9,-1.3]$ & $-4.5\;[-9.0,-1.8]$ \\
+Ridge, 7 features & $-2.4\;[-8.8,2.4]$ & $+0.7\;[-16.1,23.6]$ & $-3.5\;[-9.4,1.8]$ & $-1.3\;[-4.8,0.1]$ \\
+KAN veto, 4 features & $-0.2\;[-3.9,0.1]$ & $0.0\;[-8.4,0.0]$ & $-0.1\;[-3.8,0.4]$ & $+0.1\;[-0.6,0.9]$ \\
+Ridge veto, 4 features & $+0.4\;[-3.5,2.6]$ & $-0.1\;[-0.4,0.2]$ & $+0.3\;[-3.4,2.5]$ & $+0.6\;[-0.5,1.3]$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{LOWO LCBench. Full-budget fallback. \comparisoncaption}
+\label{tab:lowo-lcbench}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\textbf{Policy} & Capped regret & \shortstack{Premature-stop\\rate} & Mean regret & \shortstack{Signed test-\\accuracy drop} \\
+\midrule
+Expanded-grid patience & $45.6$ & $39.9$ & $37.9$ & $35.4$ \\
+KAN, 4 features & $-11.1\;[-13.6,-9.0]$ & $-18.0\;[-21.6,-14.6]$ & $-26.9\;[-33.6,-15.9]$ & $-2.3\;[-6.4,1.3]$ \\
+Ridge, 4 features & $-9.7\;[-13.1,-6.6]$ & $-16.3\;[-20.8,-11.9]$ & $-23.5\;[-33.2,-13.2]$ & $+3.8\;[-1.3,8.1]$ \\
+Additive EBM & $-7.2\;[-11.3,-3.8]$ & $-14.9\;[-23.1,-7.5]$ & $-22.8\;[-37.6,-8.3]$ & $0.0\;[-5.1,4.5]$ \\
+KAN, 7 features & $-4.7\;[-6.6,-3.2]$ & $-8.2\;[-12.6,-4.1]$ & $-16.0\;[-20.7,-7.3]$ & $-1.6\;[-6.2,2.2]$ \\
+Ridge, 7 features & $-1.4\;[-2.8,-0.5]$ & $-4.3\;[-7.0,-1.7]$ & $-10.1\;[-12.4,-5.0]$ & $-0.6\;[-5.3,3.3]$ \\
+KAN veto, 4 features & $+0.2\;[-0.2,0.7]$ & $0.0\;[-0.4,0.6]$ & $+0.1\;[-0.2,1.1]$ & $+2.1\;[-0.3,5.1]$ \\
+Ridge veto, 4 features & $+0.4\;[0.0,0.8]$ & $+0.2\;[-0.1,1.0]$ & $+0.3\;[-0.1,1.4]$ & $+1.4\;[-1.2,4.6]$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{LOWO PD1. Full-budget fallback. \comparisoncaption}
+\label{tab:lowo-pd1}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\textbf{Policy} & Capped regret & \shortstack{Premature-stop\\rate} & Mean regret & \shortstack{Signed test-\\accuracy drop} \\
+\midrule
+Expanded-grid patience & $36.3$ & $25.4$ & $16.2$ & $27.6$ \\
+KAN, 4 features & $-16.2\;[-23.7,-9.3]$ & $-15.3\;[-24.7,-7.9]$ & $-5.9\;[-13.1,6.6]$ & $+1.8\;[-9.3,8.5]$ \\
+Ridge, 4 features & $-18.5\;[-26.0,-11.5]$ & $-17.0\;[-27.3,-9.1]$ & $-5.7\;[-14.6,8.4]$ & $-0.2\;[-11.0,6.3]$ \\
+Additive EBM & $-16.9\;[-22.7,-11.5]$ & $-19.5\;[-29.4,-11.3]$ & $-3.3\;[-16.1,10.4]$ & $-0.3\;[-17.1,9.6]$ \\
+KAN, 7 features & $-3.6\;[-7.1,0.0]$ & $-4.6\;[-10.2,2.0]$ & $-4.5\;[-10.0,4.1]$ & $-3.8\;[-20.4,4.5]$ \\
+Ridge, 7 features & $+2.1\;[-1.1,3.8]$ & $+4.2\;[-0.3,7.1]$ & $-0.9\;[-3.6,6.5]$ & $-3.9\;[-29.1,9.4]$ \\
+KAN veto, 4 features & $+0.4\;[-0.1,0.9]$ & $+0.1\;[-0.4,1.3]$ & $-1.6\;[-4.6,1.0]$ & $-3.1\;[-7.5,2.4]$ \\
+Ridge veto, 4 features & $-0.1\;[-0.8,0.4]$ & $-0.1\;[-1.5,1.3]$ & $-0.2\;[-0.4,6.4]$ & $+1.6\;[-1.5,5.4]$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{LOBO own v2. Full-budget fallback. \comparisoncaption}
+\label{tab:lobo-own-v2}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\textbf{Policy} & Capped regret & \shortstack{Premature-stop\\rate} & Mean regret & \shortstack{Signed test-\\accuracy drop} \\
+\midrule
+Expanded-grid patience & $33.3$ & $29.4$ & $18.8$ & $34.6$ \\
+KAN, 4 features & $-7.6\;[-9.8,-5.3]$ & $-8.0\;[-11.0,-4.7]$ & $+1.7\;[-0.2,3.3]$ & $-5.7\;[-9.1,-2.5]$ \\
+Ridge, 4 features & $-10.6\;[-13.6,-6.9]$ & $-10.4\;[-14.0,-5.7]$ & $+0.3\;[-2.2,2.8]$ & $-9.5\;[-13.8,-4.1]$ \\
+Additive EBM & $-5.8\;[-8.5,-3.1]$ & $-8.4\;[-13.1,-4.1]$ & $-18.8\;[-24.8,-12.8]$ & $-2.0\;[-5.4,0.6]$ \\
+KAN, 7 features & $-5.0\;[-7.1,-3.2]$ & $-7.4\;[-10.0,-4.7]$ & $+0.9\;[-0.5,2.4]$ & $-8.3\;[-11.2,-5.3]$ \\
+Ridge, 7 features & $-2.7\;[-5.1,-1.1]$ & $-7.6\;[-10.7,-4.6]$ & $-0.5\;[-1.8,0.6]$ & $-6.0\;[-8.3,-3.7]$ \\
+KAN veto, 4 features & $-0.3\;[-0.9,0.0]$ & $-2.3\;[-3.1,-0.7]$ & $+4.1\;[2.2,6.1]$ & $+1.0\;[-0.8,3.4]$ \\
+Ridge veto, 4 features & $-0.3\;[-0.8,0.0]$ & $-2.4\;[-3.1,-1.1]$ & $+1.2\;[0.0,2.7]$ & $+1.0\;[-0.5,3.1]$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{LOBO LCBench. Full-budget fallback. \comparisoncaption}
+\label{tab:lobo-lcbench}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\textbf{Policy} & Capped regret & \shortstack{Premature-stop\\rate} & Mean regret & \shortstack{Signed test-\\accuracy drop} \\
+\midrule
+Expanded-grid patience & $42.3$ & $32.4$ & $0.0$ & $32.1$ \\
+KAN, 4 features & $-17.8\;[-21.9,-14.0]$ & $-19.3\;[-23.6,-15.1]$ & $+1.3\;[1.0,1.7]$ & $+3.4\;[-0.1,6.2]$ \\
+Ridge, 4 features & $-19.7\;[-24.1,-15.5]$ & $-21.7\;[-26.4,-17.3]$ & $0.0\;[0.0,0.0]$ & $+2.8\;[-1.1,6.0]$ \\
+Additive EBM & $-24.7\;[-28.1,-21.3]$ & $-32.4\;[-38.2,-26.9]$ & $0.0\;[0.0,0.0]$ & $+2.8\;[-0.1,5.0]$ \\
+KAN, 7 features & $-9.8\;[-12.2,-7.4]$ & $-6.9\;[-10.0,-4.1]$ & $+3.7\;[3.1,4.3]$ & $-4.4\;[-8.0,-1.6]$ \\
+Ridge, 7 features & $-11.0\;[-13.4,-8.6]$ & $-4.7\;[-7.3,-2.2]$ & $0.0\;[0.0,0.0]$ & $-11.4\;[-17.0,-7.2]$ \\
+KAN veto, 4 features & $+2.2\;[1.3,2.7]$ & $+4.4\;[3.6,5.4]$ & $0.0\;[0.0,0.0]$ & $+2.0\;[-0.3,3.7]$ \\
+Ridge veto, 4 features & $+2.0\;[1.3,2.4]$ & $+4.2\;[3.2,5.2]$ & $0.0\;[0.0,0.0]$ & $+1.4\;[0.2,3.0]$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{LOBO PD1. Full-budget fallback. \comparisoncaption}
+\label{tab:lobo-pd1}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\textbf{Policy} & Capped regret & \shortstack{Premature-stop\\rate} & Mean regret & \shortstack{Signed test-\\accuracy drop} \\
+\midrule
+Expanded-grid patience & $36.8$ & $26.6$ & $15.3$ & $33.1$ \\
+KAN, 4 features & $-18.0\;[-22.8,-10.8]$ & $-16.8\;[-27.9,-8.7]$ & $-6.0\;[-18.8,6.7]$ & $-3.2\;[-11.2,3.8]$ \\
+Ridge, 4 features & $-17.2\;[-22.2,-10.6]$ & $-15.4\;[-26.2,-7.5]$ & $-9.0\;[-21.8,3.6]$ & $-2.1\;[-12.0,5.3]$ \\
+Additive EBM & $-16.9\;[-23.6,-8.2]$ & $-19.9\;[-29.7,-10.7]$ & $-5.7\;[-17.1,6.5]$ & $-1.0\;[-12.3,6.5]$ \\
+KAN, 7 features & $-2.3\;[-4.9,1.4]$ & $-2.6\;[-6.5,2.0]$ & $+3.2\;[-5.2,13.2]$ & $-2.0\;[-15.2,6.9]$ \\
+Ridge, 7 features & $-0.9\;[-2.9,1.3]$ & $+0.1\;[-7.0,4.5]$ & $+4.8\;[-2.5,11.0]$ & $-2.3\;[-17.8,8.9]$ \\
+KAN veto, 4 features & $+0.3\;[-0.3,1.0]$ & $+0.3\;[-0.3,2.0]$ & $0.0\;[-2.1,3.6]$ & $+0.3\;[-6.4,5.3]$ \\
+Ridge veto, 4 features & $+0.3\;[-0.2,1.0]$ & $+0.1\;[-0.5,1.8]$ & $+1.6\;[-0.4,12.5]$ & $+0.8\;[-0.7,3.1]$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{LOBO NAS-Bench-201. Full-budget fallback. \comparisoncaption}
+\label{tab:lobo-nasbench201}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\textbf{Policy} & Capped regret & \shortstack{Premature-stop\\rate} & Mean regret & \shortstack{Signed test-\\accuracy drop} \\
+\midrule
+Expanded-grid patience & $1.4$ & $0.0$ & $0.0$ & -- \\
+KAN, 4 features & $-1.4\;[-2.4,0.1]$ & $0.0\;[-1.1,0.1]$ & $0.0\;[0.0,0.1]$ & -- \\
+Ridge, 4 features & $+0.3\;[-1.2,2.5]$ & $0.0\;[-0.8,0.7]$ & $0.0\;[0.0,0.0]$ & -- \\
+Additive EBM & $-1.4\;[-4.7,0.0]$ & $0.0\;[-1.5,0.0]$ & $0.0\;[0.0,0.0]$ & -- \\
+KAN, 7 features & $+0.3\;[-0.6,1.2]$ & $+0.7\;[-0.5,0.8]$ & $0.0\;[0.0,0.0]$ & -- \\
+Ridge, 7 features & $+1.1\;[0.0,2.1]$ & $0.0\;[-0.5,0.2]$ & $0.0\;[0.0,0.0]$ & -- \\
+KAN veto, 4 features & $-0.1\;[-0.5,0.1]$ & $0.0\;[-0.1,0.0]$ & $0.0\;[0.0,0.0]$ & -- \\
+Ridge veto, 4 features & $0.0\;[-0.5,0.2]$ & $0.0\;[-0.1,0.0]$ & $0.0\;[0.0,0.0]$ & -- \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Pooled. Full-budget fallback. \comparisoncaption}
+\label{tab:pooled}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\textbf{Policy} & Capped regret & \shortstack{Premature-stop\\rate} & Mean regret & \shortstack{Signed test-\\accuracy drop} \\
+\midrule
+Expanded-grid patience & $37.5$ & $28.4$ & $12.0$ & $33.4$ \\
+KAN, 4 features & $-11.4\;[-14.8,-8.1]$ & $-12.2\;[-16.2,-7.0]$ & $-5.6\;[-8.9,0.4]$ & $+0.2\;[-4.2,3.6]$ \\
+Ridge, 4 features & $-14.3\;[-18.2,-10.1]$ & $-16.8\;[-21.9,-10.4]$ & $-6.8\;[-11.4,0.2]$ & $+0.7\;[-3.9,4.0]$ \\
+Additive EBM & $-17.6\;[-25.8,-8.9]$ & $-23.3\;[-26.7,-13.4]$ & $+2.7\;[-12.8,14.9]$ & $+2.2\;[-2.3,5.1]$ \\
+KAN, 7 features & $-7.5\;[-13.4,-3.3]$ & $-12.1\;[-16.1,-5.9]$ & $-7.4\;[-11.8,0.8]$ & $-2.8\;[-7.5,0.5]$ \\
+Ridge, 7 features & $-1.1\;[-2.5,1.0]$ & $+0.1\;[-1.8,3.4]$ & $-1.5\;[-9.6,5.2]$ & $-2.6\;[-8.8,1.6]$ \\
+KAN veto, 4 features & $-0.3\;[-0.4,0.7]$ & $+0.3\;[-0.1,1.7]$ & $-5.2\;[-7.3,1.1]$ & $+2.2\;[-0.3,4.0]$ \\
+Ridge veto, 4 features & $+0.2\;[-0.2,0.9]$ & $-0.2\;[-0.7,0.9]$ & $-4.6\;[-6.8,0.3]$ & $+1.5\;[-0.4,3.5]$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+
+\FloatBarrier
+\section{Target-selected candidate envelopes}
+\label{app:envelopes}
+Table~\ref{tab:envelopes} reports envelopes that select among common candidate slots after pooling target outcomes across outer splits. For standalone KAN, we average outcomes across seeds before selecting among slots. Source scores define the threshold for each percentile slot in each outer split and seed. Source-cap calibration in Section~\ref{sec:protocol} can select different slots in each split and seed. Because the envelope only evaluates common slots, its area can fall below the source-calibrated area.
+
+Using the least-risk fallback with the expanded grid leaves the four-feature KAN's differences on capped regret and the premature-stop rate on LOBO LCBench at \(-17.8\) and \(-19.3\) percentage points. The pooled differences move to \(-11.6\) and \(-12.4\). These checks use the same source calibration and change the decision made at an infeasible cap.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Target-selected envelope areas in percent. Each cell gives the areas for capped regret and the premature-stop rate, in that order. Each column uses the candidate grid for that method.}
+\label{tab:envelopes}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Panel & \shortstack{Expanded-grid\\patience} & KAN, 4 features & KAN, 7 features & KAN veto, 4 features \\
+\midrule
+LOWO own v2 & $35.0/32.0$ & $29.4/25.2$ & $29.1/21.9$ & $35.1/32.0$ \\
+LOWO LCBench & $47.3/40.8$ & $34.2/21.0$ & $40.7/31.7$ & $47.7/41.6$ \\
+LOWO PD1 & $38.1/27.9$ & $21.7/12.6$ & $33.8/23.1$ & $39.1/29.3$ \\
+LOBO own v2 & $35.0/32.0$ & $25.7/21.3$ & $28.1/22.0$ & $35.2/32.3$ \\
+LOBO LCBench & $47.3/40.8$ & $36.1/33.4$ & $43.5/40.7$ & $47.7/42.0$ \\
+LOBO PD1 & $38.1/27.9$ & $18.7/10.0$ & $34.4/24.9$ & $39.1/29.1$ \\
+LOBO NAS-Bench-201 & $2.4/0.0$ & $3.1/0.0$ & $3.6/0.1$ & $2.4/0.0$ \\
+Pooled & $39.3/30.7$ & $27.1/18.7$ & $32.6/20.9$ & $39.9/31.9$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+\clearpage
+\section{Source-calibrated operating points}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Source-calibrated operating points with full-budget fallback. We report source caps at 25\%, 50\%, and 75\% of the maximum cap for each risk. Each cell gives mean recorded budget saved followed by realized target risk, both in percent. A dagger (\(\dagger\)) marks unrounded target risk above the source cap. The exploratory veto and fixed-delay results come from the fixed-delay control replay.}
+\label{tab:operating}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Panel & \shortstack{Source cap\\(\%)} & \shortstack{Expanded-grid\\patience} & \shortstack{Hindsight KAN\\4 features, \(\tau=5\%\)} & \shortstack{Expanded-grid\\patience\\+ KAN veto} & \shortstack{Expanded-grid\\patience\\+ ridge veto} & \shortstack{Expanded-grid\\patience\\+ fixed delay} \\
+\midrule
+\multicolumn{7}{l}{\textit{Capped regret}} \\
+LOBO LCBench & 0.25 & 30.66 / 0.092 & 12.00 / 0.010 & 27.64 / 0.079 & 30.66 / 0.092 & 30.66 / 0.092 \\
+LOBO LCBench & 0.50 & 40.42 / 0.218 & 15.76 / 0.021 & 40.42 / 0.218 & 40.42 / 0.218 & 40.42 / 0.218 \\
+LOBO LCBench & 0.75 & 48.01 / 0.422 & 20.47 / 0.053 & 48.01 / 0.422 & 48.01 / 0.422 & 48.01 / 0.422 \\
+\addlinespace
+LOBO PD1 & 0.25 & 33.41 / 0.244 & 9.15 / 0.090 & 35.11 / 0.307\textsuperscript{\(\dagger\)} & 35.08 / 0.301\textsuperscript{\(\dagger\)} & 33.41 / 0.244 \\
+LOBO PD1 & 0.50 & 38.66 / 0.385 & 14.55 / 0.268 & 42.12 / 0.485 & 44.18 / 0.517\textsuperscript{\(\dagger\)} & 37.22 / 0.473 \\
+LOBO PD1 & 0.75 & 42.63 / 0.512 & 30.18 / 0.874\textsuperscript{\(\dagger\)} & 47.50 / 0.654 & 47.11 / 0.645 & 42.63 / 0.512 \\
+\addlinespace
+LOBO own v2 & 0.25 & 23.73 / 0.005 & 19.33 / 0.073 & 23.73 / 0.005 & 23.73 / 0.005 & 23.73 / 0.005 \\
+LOBO own v2 & 0.50 & 29.83 / 0.066 & 23.06 / 0.200 & 27.12 / 0.028 & 27.00 / 0.035 & 29.83 / 0.066 \\
+LOBO own v2 & 0.75 & 34.03 / 0.244 & 27.69 / 0.565 & 31.67 / 0.227 & 31.67 / 0.227 & 34.03 / 0.244 \\
+\addlinespace
+Pooled & 0.25 & 34.85 / 0.266\textsuperscript{\(\dagger\)} & 24.96 / 0.351\textsuperscript{\(\dagger\)} & 34.85 / 0.266\textsuperscript{\(\dagger\)} & 34.85 / 0.266\textsuperscript{\(\dagger\)} & 34.85 / 0.266\textsuperscript{\(\dagger\)} \\
+Pooled & 0.50 & 42.00 / 0.569\textsuperscript{\(\dagger\)} & 32.18 / 0.613\textsuperscript{\(\dagger\)} & 44.36 / 0.637\textsuperscript{\(\dagger\)} & 42.89 / 0.539\textsuperscript{\(\dagger\)} & 42.00 / 0.569\textsuperscript{\(\dagger\)} \\
+Pooled & 0.75 & 47.30 / 0.723 & 36.98 / 0.822\textsuperscript{\(\dagger\)} & 50.02 / 0.935\textsuperscript{\(\dagger\)} & 49.29 / 0.803\textsuperscript{\(\dagger\)} & 47.18 / 0.736 \\
+\midrule
+\multicolumn{7}{l}{\textit{Premature-stop rate}} \\
+LOBO LCBench & 1.25 & 16.57 / 0.114 & 4.92 / 0.006 & 22.79 / 0.114 & 22.82 / 0.114 & 16.57 / 0.114 \\
+LOBO LCBench & 2.50 & 30.66 / 0.571 & 10.84 / 0.017 & 30.66 / 0.571 & 30.66 / 0.571 & 30.66 / 0.571 \\
+LOBO LCBench & 3.75 & 30.25 / 1.114 & 12.11 / 0.029 & 34.83 / 1.171 & 34.79 / 1.143 & 30.25 / 1.114 \\
+\addlinespace
+LOBO PD1 & 1.25 & 28.29 / 1.574\textsuperscript{\(\dagger\)} & 2.66 / 0.486 & 28.29 / 1.574\textsuperscript{\(\dagger\)} & 28.29 / 1.574\textsuperscript{\(\dagger\)} & 28.29 / 1.574\textsuperscript{\(\dagger\)} \\
+LOBO PD1 & 2.50 & 37.09 / 3.934\textsuperscript{\(\dagger\)} & 8.61 / 1.259 & 37.09 / 3.934\textsuperscript{\(\dagger\)} & 37.09 / 3.934\textsuperscript{\(\dagger\)} & 37.09 / 3.934\textsuperscript{\(\dagger\)} \\
+LOBO PD1 & 3.75 & 38.66 / 4.363\textsuperscript{\(\dagger\)} & 10.64 / 1.960 & 38.66 / 4.363\textsuperscript{\(\dagger\)} & 38.66 / 4.363\textsuperscript{\(\dagger\)} & 36.00 / 4.793\textsuperscript{\(\dagger\)} \\
+\addlinespace
+LOBO own v2 & 1.25 & 18.91 / 0.000 & 15.56 / 0.000 & 18.91 / 0.000 & 18.91 / 0.000 & 18.91 / 0.000 \\
+LOBO own v2 & 2.50 & 23.73 / 0.000 & 18.54 / 0.556 & 23.89 / 0.000 & 23.92 / 0.000 & 23.73 / 0.000 \\
+LOBO own v2 & 3.75 & 26.63 / 0.000 & 21.08 / 1.528 & 26.63 / 0.000 & 26.63 / 0.000 & 26.63 / 0.000 \\
+\addlinespace
+Pooled & 1.25 & 28.09 / 1.564\textsuperscript{\(\dagger\)} & 18.67 / 2.167\textsuperscript{\(\dagger\)} & 29.56 / 1.526\textsuperscript{\(\dagger\)} & 29.63 / 1.526\textsuperscript{\(\dagger\)} & 28.09 / 1.564\textsuperscript{\(\dagger\)} \\
+Pooled & 2.50 & 34.85 / 2.766\textsuperscript{\(\dagger\)} & 24.11 / 3.838\textsuperscript{\(\dagger\)} & 35.81 / 3.415\textsuperscript{\(\dagger\)} & 35.70 / 3.548\textsuperscript{\(\dagger\)} & 34.85 / 2.766\textsuperscript{\(\dagger\)} \\
+Pooled & 3.75 & 40.31 / 3.930\textsuperscript{\(\dagger\)} & 28.21 / 5.376\textsuperscript{\(\dagger\)} & 40.31 / 3.930\textsuperscript{\(\dagger\)} & 40.31 / 3.930\textsuperscript{\(\dagger\)} & 40.31 / 3.930\textsuperscript{\(\dagger\)} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Matched-count and fraction-only patience on LOBO LCBench at the reported source caps with full-budget fallback. Each cell gives mean recorded budget saved followed by realized target risk, both in percent. Table~\ref{tab:fixedcap-paired} reports paired savings intervals for expanded-grid versus matched-count patience.}
+\label{tab:matched-operating}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Risk & Source cap (\%) & Matched-count patience & Fraction-only patience \\
+\midrule
+Capped regret & 0.25 & 0.00/0.000 & 30.66/0.092 \\
+Capped regret & 0.50 & 3.65/0.000 & 40.42/0.218 \\
+Capped regret & 0.75 & 7.00/0.000 & 48.01/0.422 \\
+Premature-stop rate & 1.25 & 0.00/0.000 & 16.57/0.114 \\
+Premature-stop rate & 2.50 & 0.00/0.000 & 30.66/0.571 \\
+Premature-stop rate & 3.75 & 0.00/0.000 & 30.25/1.114 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Exploratory fixed-cap comparison with full-budget fallback. Realized risk lists matched-count then expanded-grid patience. Savings and risk differences are expanded-grid minus matched-count, in percentage points. Workloads are weighted by evaluable curve counts. Pointwise \(95\%\) paired workload-bootstrap percentile intervals condition on source-selected policies. The tail columns give the P90 and maximum of finite per-curve uncapped validation regret, in percent.}
+\label{tab:fixedcap-paired}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
+\toprule
+& & \multicolumn{2}{c}{Savings difference (pp)} & & & \multicolumn{2}{c}{\shortstack{Matched-count\\regret (\%)}} & \multicolumn{2}{c}{\shortstack{Expanded-grid\\regret (\%)}} \\
+\cmidrule(lr){3-4}\cmidrule(lr){7-8}\cmidrule(l){9-10}
+Panel & \shortstack{Source\\cap (\%)} & Estimate & Interval & \shortstack{Realized risk\\(\%)} & \shortstack{Risk diff.\\interval (pp)} & P90 & Max & P90 & Max \\
+\midrule
+\multicolumn{10}{l}{\textit{Capped regret}} \\
+LOBO LCBench & 0.25 & 30.66 & [26.23, 35.00] & 0.000 / 0.092 & [0.073, 0.112] & 0.00 & 0.00 & 0.20 & 165.40 \\
+LOBO LCBench & 0.50 & 36.76 & [32.96, 40.54] & 0.000 / 0.218 & [0.173, 0.276] & 0.00 & 0.02 & 0.50 & 165.40 \\
+LOBO LCBench & 0.75 & 41.02 & [37.82, 44.15] & 0.000 / 0.422 & [0.318, 0.559] & 0.00 & 0.22 & 0.92 & 165.40 \\
+\addlinespace
+LOBO own v2 & 0.25 & 22.43 & [19.95, 24.48] & 0.000 / 0.005 & [0.000, 0.015] & 0.00 & 0.00 & 0.00 & 0.69 \\
+LOBO own v2 & 0.50 & 19.64 & [18.58, 20.69] & 0.000 / 0.066 & [0.000, 0.182] & 0.00 & 0.00 & 0.00 & 7.07 \\
+LOBO own v2 & 0.75 & 14.70 & [14.08, 15.21] & 0.004 / 0.244 & [0.090, 0.416] & 0.00 & 0.53 & 0.00 & 7.07 \\
+\addlinespace
+LOBO PD1 & 0.25 & 16.82 & [$-0.98$, 32.51] & 0.742 / 0.244 & [$-1.522$, 0.225] & 1.63 & 240.70 & 0.33 & 41325.17 \\
+LOBO PD1 & 0.50 & 11.32 & [$-6.59$, 27.49] & 1.117 / 0.385 & [$-2.050$, 0.302] & 4.73 & 271.61 & 0.47 & 41325.17 \\
+LOBO PD1 & 0.75 & $-0.59$ & [$-16.31$, 14.51] & 1.597 / 0.512 & [$-2.533$, 0.089] & 11.81 & 41325.17 & 0.89 & 41325.17 \\
+\addlinespace
+Pooled & 0.25 & 21.28 & [12.78, 28.34] & 0.548 / 0.266 & [$-0.953$, 0.154] & 0.04 & 266.79 & 0.33 & 41325.17 \\
+Pooled & 0.50 & 18.07 & [11.22, 24.04] & 0.664 / 0.569 & [$-0.582$, 0.300] & 0.38 & 266.79 & 0.63 & 42730.53 \\
+Pooled & 0.75 & 13.01 & [6.43, 18.75] & 0.829 / 0.723 & [$-0.593$, 0.283] & 1.39 & 280.89 & 1.22 & 42730.53 \\
+\midrule
+\multicolumn{10}{l}{\textit{Premature-stop rate}} \\
+LOBO LCBench & 1.25 & 16.57 & [13.04, 20.31] & 0.000 / 0.114 & [0.000, 0.314] & 0.00 & 0.00 & 0.00 & 165.40 \\
+LOBO LCBench & 2.50 & 30.66 & [26.23, 35.00] & 0.000 / 0.571 & [0.257, 0.971] & 0.00 & 0.00 & 0.20 & 165.40 \\
+LOBO LCBench & 3.75 & 30.25 & [25.17, 35.50] & 0.000 / 1.114 & [0.486, 1.971] & 0.00 & 0.00 & 0.10 & 165.40 \\
+\addlinespace
+LOBO own v2 & 1.25 & 18.91 & [16.72, 21.04] & 0.000 / 0.000 & [0.000, 0.000] & 0.00 & 0.00 & 0.00 & 0.69 \\
+LOBO own v2 & 2.50 & 23.73 & [21.32, 26.15] & 0.000 / 0.000 & [0.000, 0.000] & 0.00 & 0.00 & 0.00 & 0.69 \\
+LOBO own v2 & 3.75 & 19.98 & [17.95, 22.01] & 0.000 / 0.000 & [0.000, 0.000] & 0.00 & 0.00 & 0.00 & 0.69 \\
+\addlinespace
+LOBO PD1 & 1.25 & 17.40 & [2.07, 30.86] & 4.578 / 1.574 & [$-10.143$, 2.003] & 0.32 & 240.70 & 0.29 & 709.89 \\
+LOBO PD1 & 2.50 & 22.65 & [6.86, 36.70] & 6.724 / 3.934 & [$-13.572$, 5.086] & 0.58 & 240.70 & 0.50 & 41325.17 \\
+LOBO PD1 & 3.75 & 18.55 & [0.54, 34.49] & 10.658 / 4.363 & [$-20.816$, 4.944] & 2.45 & 268.08 & 0.47 & 41325.17 \\
+\addlinespace
+Pooled & 1.25 & 20.21 & [11.77, 27.21] & 5.456 / 1.564 & [$-11.220$, 0.933] & 0.00 & 240.70 & 0.17 & 709.89 \\
+Pooled & 2.50 & 22.62 & [14.10, 29.72] & 5.647 / 2.766 & [$-9.468$, 1.556] & 0.02 & 266.79 & 0.33 & 41325.17 \\
+Pooled & 3.75 & 23.36 & [15.15, 30.08] & 6.066 / 3.930 & [$-8.663$, 2.600] & 0.10 & 244.96 & 0.60 & 41325.17 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{LOBO LCBench sensitivity to excluding NAS-Bench-201 from source calibration, with full-budget fallback. Paired entries list matched-count then expanded-grid patience. Maximum regret is the largest finite per-curve uncapped validation regret. Savings differences are expanded-grid minus matched-count patience in percentage points. Pointwise \(95\%\) paired workload-bootstrap intervals condition on the recalibrated policies.}
+\label{tab:fixedcap-nb-exclusion}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Risk & \shortstack{Source\\cap (\%)} & \shortstack{Saved\\(\%)} & \shortstack{Realized risk\\(\%)} & \shortstack{Max. regret\\(\%)} & \shortstack{Savings\\diff. (pp)} & \shortstack{Interval\\(pp)} \\
+\midrule
+Capped regret & 0.25 & 15.59 / 34.86 & 0.010 / 0.138 & 165.40 / 165.40 & 19.26 & [17.41, 21.19] \\
+Capped regret & 0.50 & 21.56 / 48.01 & 0.065 / 0.422 & 165.40 / 165.40 & 26.46 & [24.46, 28.41] \\
+Capped regret & 0.75 & 27.58 / 53.72 & 0.133 / 0.617 & 165.40 / 1594.76 & 26.14 & [23.87, 28.41] \\
+Premature-stop rate & 1.25 & 3.65 / 26.00 & 0.000 / 0.486 & 0.02 / 165.40 & 22.35 & [18.95, 25.75] \\
+Premature-stop rate & 2.50 & 14.66 / 30.25 & 0.143 / 1.114 & 165.40 / 165.40 & 15.59 & [13.74, 17.48] \\
+Premature-stop rate & 3.75 & 17.71 / 40.42 & 0.314 / 1.457 & 165.40 / 165.40 & 22.71 & [20.84, 24.55] \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\clearpage
+\section{Protocol details}
+\label{app:protocol-details}
+This appendix specifies the replay and fitting rules for Section~\ref{sec:protocol}.
+
+\paragraph{Risk eligibility and failure stops.}
+Equal finite losses yield zero regret. Regret is undefined if either checkpoint has no finite validation loss or if the losses differ and the reference loss is non-positive. For each metric, source calibration and target evaluation use curves with finite full-budget outcomes for that metric. Test-drop savings and risk additionally require complete test-accuracy trajectories. If a candidate has undefined regret on any included source curve, it is ineligible for all three regret-based risks. On the target, we exclude undefined regret at a selected stop from the corresponding risk mean and average savings over the full eligible subset. A non-finite loss triggers a common failure stop at the earliest scheduled gate check at or after the failure, if a check remains. The explicit no-stop candidate bypasses the failure stop. All archived validation losses are finite, so this exception has no effect on the reported replay.
+
+\paragraph{Candidate grids.}
+The patience grid uses absolute counts and budget fractions. Both kinds of count pair with \(\delta\in\{0\%,0.1\%,0.5\%,1\%,2\%\}\). Standalone thresholds include 50 through 95 in increments of 2.5, plus \(96,97,98,99,99.5,99.9,100\), source-score percentiles \(50,60,70,80,90,95,97,98,99,99.5,99.9,100\), and a no-stop candidate. The candidate set contains plain patience and the combinations of each patience setting with veto levels \(20,40,60,80\). Source and target risk caps range from \(0\%\) to \(1\%\) for mean regret, from \(0\%\) to \(5\%\) for the premature-stop rate, and from \(0\%\) to \(1\%\) for capped regret. For signed test-accuracy drop, the range is \(0\) to \(0.5\) percentage points. These ranges focus the comparison on low mean regret, infrequent premature stops, and small test-accuracy changes. The capped-regret metric can reach \(10\%\). The comparison is conditional on these thresholds and cap ranges.
+
+\paragraph{Feature construction and gate fits.}
+For recent gain, we compare the running minimum with its value \(\max(1,\operatorname{round}(0.1T))\) logged evaluations earlier, using the initial loss for missing history. Rounding ties go to the nearest even integer. The denominator is the absolute value of that earlier minimum, including for finite negative references. A zero or non-finite reference gives zero gain. We multiply the relative gain by 10 and clip it to \([0,1]\).
+
+We fit ridge with penalty \(10^{-3}\), ridge using only \(D\) with the same penalty, an additive explainable boosting model (EBM) \citep{nori2019} with interactions disabled, and a KAN. An additional KAN regresses the stop scores of a hand-written reference rule. The source decision points provide an 80/20 internal split. Each fitting batch contains at most 512 points. Before symbolic conversion we refresh the activation cache using source points. The candidate edge functions are linear, quadratic, cubic, and sine. Replay uses the converted model and clips scores to \([0,100]\).
+
+\paragraph{Resampling, fold assignment, and KAN optimization.}
+The bootstrap resamples held-out target curves in workload clusters with fitted policies and source calibration fixed. Cross-fitting assigns source workloads to folds round-robin in cohort order, with names sorted within each public benchmark. The KAN uses five seeds, widths \([d,3,1]\) for input dimension \(d\), and cubic splines with grid size 5. We use a 200-step Adam fit with regularization weight \(\lambda=0.01\) and entropy weight \(2.0\), followed by pruning and a 40-step Adam refit with \(\lambda=0.01\) and the grid held fixed. Appendix~\ref{app:symbolic} defines the hand-written rule labels.
+\end{document}

@@ -84,4 +84,4 @@ Run `python -m experiments.jmlr.figures_v2` to regenerate `main_table_v2.md`, `f
 
 Run `python -m experiments.paper_assets --out replay-output/live-assets` to aggregate the earlier live results from `experiments/results/closed_loop*.json`. The command writes `table_closed_lowo.tex`, `table_closed_guard.tex` and `table_plateau.tex` under `replay-output/live-assets/generated/`, alongside assets built from the archived offline results, curves and deployed gate checkpoint.
 
-The manuscript number verifier, `python -m experiments.jmlr.verify_paper_numbers`, requires the matching manuscript source at `paper/tmlr/main.tex`. The release omits this source.
+The manuscript number verifier checks every number in the anonymized manuscript source (`paper/tmlr/main.tex`, included) against the archived results: `python -m experiments.jmlr.verify_paper_numbers`.
