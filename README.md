@@ -66,7 +66,7 @@ Run the commands from the repository root. Set `OMP_NUM_THREADS=1` in the replay
 
 The seven-feature command sets `KAN_EXTRA_FEATURES=1` in a child shell. In a POSIX shell, use `KAN_EXTRA_FEATURES=1 python -m experiments.jmlr.phase2c` with the same arguments. The historical `run_extra.cmd` leaves this variable set in its calling `cmd.exe` session.
 
-The main replay runner, `phase2c`, resumes from an existing JSON by skipping completed panels. To resume an interrupted run, use the original output path and the same configuration, including the patience grid, folds, seeds, feature setting, bootstrap count, exclusions and EBM setting. The loader checks only the veto, fixed-delay and Prechelt settings.
+The main replay runner, `phase2c`, resumes from an existing JSON by skipping completed panels. Resume requires identical configuration fields (patience grid, folds, seeds, feature setting, bootstrap count, exclusions and EBM setting). Use a fresh output path for older archives with missing fields.
 
 In the main replay JSON, `panels/<panel>/fold_cpu_seconds` sums CPU seconds across all outer splits in the panel. Each split's CPU time is at `panels/<panel>/folds/<split>/cpu_seconds`. The runner prints elapsed wall-clock time to the console.
 

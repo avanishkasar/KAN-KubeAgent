@@ -784,7 +784,8 @@ def check_fixed_cap_testacc(audit: Audit) -> None:
     report_source = str(OUTPUT.relative_to(RESULTS))
     try:
         stats = replay(RESULTS)
-        report_current = OUTPUT.read_text(encoding="utf-8") == markdown(stats, RESULTS)
+        report = OUTPUT.read_text(encoding="utf-8")
+        report_current = report == markdown(stats, RESULTS)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         audit.record(0, "UNMATCHED", f"Fixed-cap test-accuracy replay: {exc}")
         return
@@ -815,6 +816,21 @@ def check_fixed_cap_testacc(audit: Audit) -> None:
     audit.sentence(r"At the {n}\% capped-regret cap after excluding NAS-Bench-201",
                    Evidence(cap, f"{PAIRED_NONB_EXPANDED}: highest reported capped-regret cap"),
                    *(drop(file, CAPPED, cap) for file in (PAIRED_NONB_EXPANDED, PAIRED_NONB_MATCHED)))
+
+    report_rows = [(line_number, [cell.strip() for cell in line.strip("|").split("|")])
+                   for line_number, line in enumerate(report.splitlines(), 1) if line.startswith("|")]
+    headings = next((cells for _, cells in report_rows if cells[0] == "Archive"), [])
+    records = [(line_number, dict(zip(headings, cells, strict=True)))
+               for line_number, cells in report_rows if len(cells) == len(headings)]
+    counts: list[Evidence] = []
+    for file in (PAIRED_NONB_EXPANDED, PAIRED_NONB_MATCHED):
+        matches = [(line_number, row) for line_number, row in records
+                   if row.get("Archive") == f"`{file}`" and row.get("Panel") == "LOBO LCBench"
+                   and row.get("Source risk") == "Capped validation regret" and row.get("Cap (%)") == f"{cap:.2f}"]
+        line_number, row = matches[0] if len(matches) == 1 else (0, {})
+        counts.extend(Evidence(row.get(column), f"{report_source}:{line_number}#{column} ({file})")
+                      for column in ("Workloads above threshold", "Workloads"))
+    audit.sentence("Mean test accuracy drops by more than", threshold, *counts)
     audit.sentence("The largest per-curve drops are",
                    *(evidence(file, CAPPED, cap, "max_drop") for file in (PAIRED_NONB_EXPANDED, PAIRED_NONB_MATCHED)))
 
@@ -1536,7 +1552,7 @@ def check_protocol_numbers(audit: Audit) -> None:
     interval = Evidence(95, "2.5th to 97.5th bootstrap percentiles")
     feature_code = "kan_gate/features.py"
     public_code = "experiments/jmlr/phase2_public.py"
-    write("set a fixed patience count for a single", Evidence(10, "Vinod (2023), PDF p. 13"))
+    write("sets a fixed patience count for a single", Evidence(10, "Vinod (2023), PDF p. 13"))
     write("In one electroencephalography", one, Evidence(10, "Truong et al. (2026), Appendix C.3"))
     write("On PD1, "+r"\(u_t\)", one)
     write("The percentage of the recorded budget", percent, one)
