@@ -16,7 +16,7 @@ from experiments.jmlr.phase2a_analysis import savings_at_cap
 from experiments.jmlr.phase2c import PAT
 
 OUTPUT = RESULTS_DIR / "figures" / "fixedcap_common_risk.md"
-CEILINGS_PCT = (0.01, 0.10)
+CEILINGS_PCT = (0.005, 0.01, 0.10)
 CAPPED_REGRET = RISKS[0][0]
 
 
@@ -61,7 +61,7 @@ def markdown(rows: list[Comparison]) -> str:
         "| Realized capped-regret ceiling (%) | Matched-count saved (%) | Expanded-grid saved (%) |",
         "|---:|---:|---:|",
     ]
-    lines.extend(f"| {ceiling:.2f} | {matched:.2f} | {expanded:.2f} |"
+    lines.extend(f"| {ceiling:.3f} | {matched:.2f} | {expanded:.2f} |"
                  for ceiling, matched, expanded in rows)
     return "\n".join(lines) + "\n"
 
@@ -70,6 +70,7 @@ def self_check() -> None:
     saved = np.array([10.0, 2.0, 50.0, 3.0])
     risk = np.array([0.01, 0.005, 0.2, 0.008])
     assert best_savings(saved, risk, 0.01) == 10.0
+    assert best_savings(saved, risk, 0.005) == 2.0
     assert best_savings(saved, risk, 0.009) == 3.0
     assert best_savings(saved, risk, 0.0) == 0.0
 

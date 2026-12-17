@@ -4,5 +4,6 @@ Compare the full source-cap sweeps in `phase2c_paired_union.json` and `phase2c_p
 
 | Realized capped-regret ceiling (%) | Matched-count saved (%) | Expanded-grid saved (%) |
 |---:|---:|---:|
-| 0.01 | 12.10 | 12.10 |
-| 0.10 | 12.10 | 30.66 |
+| 0.005 | 9.99 | 0.00 |
+| 0.010 | 12.10 | 12.10 |
+| 0.100 | 12.10 | 30.66 |
