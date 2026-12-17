@@ -823,6 +823,8 @@ def check_common_realized_risk(audit: Audit) -> None:
                     tight.matched_saved_pct > tight.expanded_saved_pct
                     and middle.matched_saved_pct == middle.expanded_saved_pct
                     and loose.matched_saved_pct < loose.expanded_saved_pct, report)
+    audit.sentence("At a realized LCBench capped-regret ceiling of",
+                   *(Evidence(value, report) for value in tight))
 
 
 def check_pd1_step_savings(audit: Audit) -> None:
@@ -888,9 +890,79 @@ def check_pd1_step_savings(audit: Audit) -> None:
     position = audit.sentence("Matched-count patience saved a greater share of total steps", evidence(expanded_run_leads),
                               evidence(len(rows)))
     audit.assertion(position, "Matched-count PD1 total-step savings lead at all caps", True, matched_total_leads, report)
-    audit.assertion(audit.sentence("The fixed counts saved a larger share of total recorded optimizer steps"),
+    audit.assertion(audit.sentence("The fixed counts saved more total optimizer steps"),
                     "PD1 total-step savings and risk are higher for matched-count at every cap", True,
                     matched_total_leads and lower_risk, report)
+
+
+def check_replay_table(audit: Audit, label: str, rows: list[tuple[str, tuple[float, ...]]],
+                       source: str) -> None:
+    table = re.search(rf"\\label\{{tab:{re.escape(label)}\}}(.*?)\\end\{{table\}}", audit.text, re.S)
+    if table is None:
+        audit.record(0, "UNMATCHED", f"Missing table {label}")
+        return
+    matches = list(re.finditer(r"^(?:Capped regret|Premature-stop rate|\d+\.\d+) & .+?\\\\$", table[1], re.M))
+    audit.assertion(table.start(), f"{label} includes all replay rows", True, len(matches) == len(rows), source)
+    for match, (heading, values) in zip(matches, rows):
+        offset = table.start(1) + match.start()
+        if heading:
+            audit.assertion(offset, f"{label} row risk is {heading}", True,
+                            match[0].split(" & ", 1)[0] == heading, source)
+        audit.numbers(offset, match[0], [Evidence(value, source) for value in values], label)
+
+
+def check_round16_replays(audit: Audit) -> None:
+    from experiments.jmlr import fixedcap_pd1_dataset_bootstrap as clusters
+    from experiments.jmlr import fixedcap_resource_replay as resources
+
+    for module in (resources, clusters):
+        module.self_check()
+    try:
+        resource_report = resources.replay(RESULTS)
+        cluster_report = clusters.replay(RESULTS)
+        resource_current = resources.OUTPUT.read_text(encoding="utf-8") == resources.markdown(resource_report)
+        cluster_current = clusters.OUTPUT.read_text(encoding="utf-8") == clusters.markdown(cluster_report)
+    except (AssertionError, OSError, ValueError, KeyError, TypeError) as exc:
+        audit.record(0, "UNMATCHED", f"Round 16 replay: {exc}")
+        return
+    resource_source = resources.OUTPUT.relative_to(RESULTS).as_posix()
+    cluster_source = clusters.OUTPUT.relative_to(RESULTS).as_posix()
+    audit.assertion(0, "Resource replay report matches archived selections", True, resource_current, resource_source)
+    audit.assertion(0, "PD1 dataset sensitivity report matches archived workloads", True, cluster_current, cluster_source)
+    labels = {CAPPED: "Capped regret", PREMATURE: "Premature-stop rate"}
+    check_replay_table(audit, "lcbench-time",
+                       [(labels[row.risk], row[1:]) for row in resource_report.timing], resource_source)
+    check_replay_table(audit, "pd1-common-risk", [("", row) for row in resource_report.common_risk], resource_source)
+    check_replay_table(audit, "pd1-dataset-bootstrap",
+                       [(labels[row.risk], (row.cap, *row.workload_interval, *row.dataset_interval))
+                        for row in cluster_report.rows], cluster_source)
+
+    def resource(value: float) -> Evidence:
+        return Evidence(value, resource_source)
+
+    def cluster(value: float) -> Evidence:
+        return Evidence(value, cluster_source)
+
+    audit.sentence("For the same source-selected LCBench policies", resource(resource_report.timed_curves))
+    top = max((row for row in resource_report.timing if row.risk == CAPPED), key=lambda row: row.cap)
+    audit.sentence(r"At the full-source {n}\% capped-regret cap, expanded-grid and matched-count",
+                   *(resource(value) for value in (top.cap, top.expanded_time, top.matched_time,
+                                                   top.expanded_epochs, top.matched_epochs)))
+    position = audit.sentence("The shared realized-risk comparison on PD1 gives a different ordering")
+    audit.assertion(position, "PD1 total-step ranking varies with the realized ceiling", True,
+                    {matched > expanded for _, matched, expanded in resource_report.common_risk} == {True, False},
+                    resource_source)
+    audit.sentence("With the same original curve weights", cluster(cluster_report.workloads),
+                   cluster(cluster_report.datasets))
+    crossing = [row for row in cluster_report.rows if row.risk == PREMATURE
+                and row.workload_interval[0] > 0 and row.dataset_interval[0] < 0 < row.dataset_interval[1]]
+    audit.sentence("Across {n} paired draws", cluster(clusters.N_DRAWS), *(cluster(row.cap) for row in crossing),
+                   Evidence(0, "null difference in savings"))
+    caption = re.search(r"^\\caption\{(Full-source LOBO PD1 total optimizer-step savings.*?)\}$", audit.text, re.M)
+    if caption:
+        audit.numbers(caption.start(1), caption[1], [resource(resource_report.pd1_points)], "PD1 sweep size")
+    else:
+        audit.record(0, "UNMATCHED", "Missing PD1 common-risk caption")
 
 
 def check_dense_deadline_grid(audit: Audit) -> None:
@@ -1998,6 +2070,7 @@ def main() -> int:
     check_paired_fixed_caps(audit, grid_report)
     check_common_realized_risk(audit)
     check_pd1_step_savings(audit)
+    check_round16_replays(audit)
     check_dense_deadline_grid(audit)
     check_source_workload_bootstrap(audit)
     check_fixed_cap_testacc(audit)
@@ -2010,6 +2083,18 @@ def main() -> int:
     domhan = re.search(r"@inproceedings\{domhan2015,.*?pages\s*=\s*\{(\d+--\d+)\}", bibliography, re.S)
     audit.assertion(0, "Domhan bibliography page range", True, domhan[1] == "3460--3467" if domhan else None,
                     "https://ijcai.org/proceedings/2015/bibtex/487")
+    budgeted = re.search(r"@inproceedings\{li2020budgeted,(.*?)^\}", bibliography, re.S | re.M)
+    for field, expected in (
+        ("author", "Mengtian Li and Ersin Yumer and Deva Ramanan"),
+        ("title", "Budgeted Training: Rethinking Deep Neural Network Training Under Resource Constraints"),
+        ("booktitle", "International Conference on Learning Representations"),
+        ("year", "2020"),
+        ("url", "https://openreview.net/forum?id=HyxLRTVKPH"),
+    ):
+        actual = re.search(rf"^\s*{field}\s*=\s*\{{([^}}]+)\}}", budgeted[1], re.M) if budgeted else None
+        audit.assertion(0, f"Budgeted Training bibliography {field}", True,
+                        actual[1] == expected if actual else None,
+                        "https://iclr.cc/virtual_2020/poster_HyxLRTVKPH.html")
     gradstop = re.search(r"@inproceedings\{jamshidi2025gradstop,(.*?)^\}", bibliography, re.S | re.M)
     for field, expected in (("volume", "413"), ("pages", "2057--2064")):
         actual = re.search(rf"^\s*{field}\s*=\s*\{{([^}}]+)\}}", gradstop[1], re.M) if gradstop else None
