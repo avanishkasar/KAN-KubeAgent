@@ -28,6 +28,8 @@ ARCHIVES = {
 PATHS = {"lcbench": L.OUTPUT, "pd1": L.PD1_OUTPUT}
 OUTPUT = RESULTS_DIR / "figures" / "fixedcap_testacc.md"
 WORKLOAD_DROP_PP = 1.0
+RUN_DROP_PP = 5.0
+RUN_REGRET_PCT = 2.0
 TAIL_PERCENTILE = 90
 SAVED, REGRET, DROP = (L.METRICS.index(m) for m in ("saved_pct", "val_regret_pct", "test_accuracy_drop_pp"))
 
@@ -41,10 +43,11 @@ class Curve(NamedTuple):
 class Stats(NamedTuple):
     curves: int
     workloads: int
-    mean_change: float
+    mean_drop: float
     p90_drop: float
     max_drop: float
     workloads_above: int
+    runs_with_large_drop_low_regret: int
 
 
 def load_curves(benchmark: str) -> dict[str, dict[str, Curve]]:
@@ -75,13 +78,16 @@ def outcome(curve: Curve, setting: tuple[int | float, float] | None) -> L.Array:
     return curve.outcomes[stop - 1]
 
 
-def summarize(groups: list[list[float]]) -> Stats:
-    covered = [drops for drops in groups if drops]
-    drops = [drop for group in covered for drop in group]
-    if not drops:
-        return Stats(0, 0, np.nan, np.nan, np.nan, 0)
-    return Stats(len(drops), len(covered), -float(np.mean(drops)), float(np.percentile(drops, TAIL_PERCENTILE)),
-                 max(drops), sum(float(np.mean(group)) > WORKLOAD_DROP_PP for group in covered))
+def summarize(groups: list[L.Array]) -> Stats:
+    covered = [group for group in groups if len(group)]
+    if not covered:
+        return Stats(0, 0, np.nan, np.nan, np.nan, 0, 0)
+    outcomes = np.concatenate(covered)
+    drops = outcomes[:, DROP]
+    joint = np.count_nonzero((drops > RUN_DROP_PP) & (outcomes[:, REGRET] <= RUN_REGRET_PCT))
+    return Stats(len(drops), len(covered), float(np.mean(drops)), float(np.percentile(drops, TAIL_PERCENTILE)),
+                 float(drops.max()), sum(float(group[:, DROP].mean()) > WORKLOAD_DROP_PP for group in covered),
+                 int(joint))
 
 
 def replay(results: Path = RESULTS_DIR) -> dict[tuple[str, str, str, float], Stats]:
@@ -108,7 +114,7 @@ def replay(results: Path = RESULTS_DIR) -> dict[tuple[str, str, str, float], Sta
                     if not -1 <= candidate < len(grid):
                         raise ValueError(f"{filename}/{benchmark}/{risk}: invalid candidate {candidate}")
                     setting = None if candidate == -1 else tuple(grid[candidate])
-                    groups = []
+                    groups: list[L.Array] = []
                     for name, workload in points[cap].items():
                         regrets = workload["val_regret_pct"]
                         curves = [cohort[name][curve_id] for curve_id in regrets]
@@ -118,8 +124,7 @@ def replay(results: Path = RESULTS_DIR) -> dict[tuple[str, str, str, float], Sta
                                 and isclose(outcomes[:, SAVED].mean(), workload["mean_saved_pct"],
                                             rel_tol=1e-10, abs_tol=1e-10)):
                             raise ValueError(f"{filename}/{name}/{risk}/{cap:g}: replay differs from archive")
-                        groups.append([float(row[DROP]) for curve, row in zip(curves, outcomes, strict=True)
-                                       if curve.complete_accuracy])
+                        groups.append(outcomes[[curve.complete_accuracy for curve in curves]])
                     summaries[filename, benchmark, risk, cap] = summarize(groups)
     return summaries
 
@@ -156,21 +161,24 @@ def markdown(summary: dict[tuple[str, str, str, float], Stats], results: Path = 
         "",
         "Policies use the archived source selections and full-budget fallback. Retain the first "
         "validation-loss minimum at or before the stop. The reference retains the first minimum over "
-        "the full trajectory. Only curves with complete recorded test accuracy contribute. Mean "
-        "change is retained minus reference, weighted by curve count. P90 and maximum use signed "
-        "per-curve drops (reference minus retained), so positive drops indicate worse accuracy. "
+        "the full trajectory. Only curves with complete recorded test accuracy contribute. Mean, "
+        "P90 and maximum use signed per-curve drops (reference minus retained), so positive drops "
+        "indicate worse accuracy. The mean weights curves equally. "
         f"Workload counts use mean signed drop strictly above {WORKLOAD_DROP_PP:g} pp before rounding. "
+        f"Joint counts require a signed drop strictly above {RUN_DROP_PP:g} pp and uncapped validation "
+        f"regret at most {RUN_REGRET_PCT:g}% on the same run, before rounding. "
         "PD1 rows cover the accuracy-reporting subset of the validation cohort.",
         "",
-        "| Archive | Panel | Grid | Source risk | Cap (%) | Curves | Workloads | Mean change (pp) "
-        "| P90 drop (pp) | Max drop (pp) | Workloads above threshold |",
-        "|" + "---|" * 11,
+        "| Archive | Panel | Grid | Source risk | Cap (%) | Curves | Workloads | Mean drop (pp) "
+        "| P90 drop (pp) | Max drop (pp) | Workloads above threshold | Runs meeting both criteria |",
+        "|" + "---|" * 12,
     ]
     risk_labels = dict(RISKS)
     for (filename, benchmark, risk, cap), stats in summary.items():
         label = "LCBench" if benchmark == "lcbench" else "PD1"
-        metrics = (f"{stats.mean_change:z.3f} | {stats.p90_drop:.3f} | {stats.max_drop:.3f} | "
-                   f"{stats.workloads_above}" if stats.curves else "N/A | N/A | N/A | N/A")
+        metrics = (f"{stats.mean_drop:z.3f} | {stats.p90_drop:.3f} | {stats.max_drop:.3f} | "
+                   f"{stats.workloads_above} | {stats.runs_with_large_drop_low_regret}"
+                   if stats.curves else "N/A | N/A | N/A | N/A | N/A")
         lines.append(f"| `{filename}` | LOBO {label} | {ARCHIVES[filename]} | {risk_labels[risk]} "
                      f"| {cap:.2f} | {stats.curves} | {stats.workloads} | {metrics} |")
     return "\n".join(lines + source_counts(results)) + "\n"
@@ -182,8 +190,13 @@ def self_check() -> None:
     curve = Curve(run["val_loss"], L.metrics_at_each_epoch(run), True)
     assert outcome(curve, (0.25, 0.0))[DROP] == 12.5  # Stop at two, retain the first tied minimum.
     assert outcome(curve, None)[DROP] == 0
-    assert np.allclose(summarize([[2.0], [-2.0, 0.0, 1.0], []]), (4, 2, -0.25, 1.7, 2.0, 1))
-    assert summarize([[]]).curves == 0
+    outcomes = np.zeros((4, len(L.METRICS)))
+    outcomes[:, DROP] = [2.0, -2.0, 0.0, 1.0]
+    assert np.allclose(summarize([outcomes[:1], outcomes[1:], outcomes[:0]]), (4, 2, 0.25, 1.7, 2.0, 1, 0))
+    assert summarize([outcomes[:0]]).curves == 0
+    outcomes[:, DROP] = [RUN_DROP_PP, RUN_DROP_PP + 1, RUN_DROP_PP + 1, -RUN_DROP_PP - 1]
+    outcomes[:, REGRET] = [0, RUN_REGRET_PCT, RUN_REGRET_PCT + 1, 0]
+    assert summarize([outcomes]).runs_with_large_drop_low_regret == 1
 
 
 def main() -> None:
