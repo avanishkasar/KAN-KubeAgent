@@ -112,6 +112,8 @@ Across the reported LOBO LCBench caps, expanded-grid patience saves \(16.6\) to 
 
 Recalibrating both grids without the 200-epoch NAS-Bench-201 source workload keeps the same 3,500 LCBench target curves. The expanded grid still selects budget-fraction settings, with all paired savings intervals above zero. The savings advantage is smaller at each capped-regret cap after the exclusion (Table~\ref{tab:fixedcap-nb-exclusion}). Expanded-grid patience has higher realized capped regret at each of those caps. At the 0.25\% capped-regret cap, the savings difference shrinks from 30.66 to 19.26 percentage points. Both grids' release-average risks stay below all six displayed caps. At the 0.75\% capped-regret source cap, expanded-grid patience saves 53.72\% of the recorded budget and has release-average capped regret of 0.617\%. Its mean capped regret exceeds the cap on 7 of 35 workloads, and its largest per-curve uncapped regret is 1,594.76\%. Matched-count patience saves 27.58\%, has release-average capped regret of 0.133\%, and exceeds the cap on 1 of 35 workloads. Its largest per-curve uncapped regret is 165.40\%.
 
+The main results weight source curves equally. At the 0.75\% capped-regret cap, the expanded-grid savings advantage over matched-count patience is 41.02 percentage points with equal curve weights, 28.92 with equal workload weights, and 36.16 with equal release weights (Table~\ref{tab:fixedcap-weighting}). With equal release weights, matched-count patience saves zero at every reported cap. At the 1.25\% premature-stop cap under equal release weights, expanded-grid patience also saves nothing after falling back to the full budget.
+
 Table~\ref{tab:fixedcap-testacc} reports held-out test-accuracy changes at the retained checkpoints for these validation-calibrated policies. At the 0.75\% capped-regret cap after excluding NAS-Bench-201, mean test accuracy falls by 0.927 percentage points for expanded-grid patience and by 0.068 for matched-count patience. Mean test accuracy drops by more than 1 percentage point on 13 of 35 workloads for expanded-grid patience and on 0 of 35 for matched-count patience. The largest per-curve drops are 75.303 and 30.216 percentage points, respectively.
 
 \begin{table}[htbp]
@@ -793,6 +795,41 @@ Capped regret & 0.75 & -0.068 / -0.927 & 0.018 / 2.430 & 30.216 / 75.303 & 0 / 1
 Premature-stop rate & 1.25 & 0.000 / -0.123 & 0.000 / 0.136 & 0.550 / 30.216 & 0 / 0 \\
 Premature-stop rate & 2.50 & -0.013 / -0.131 & 0.000 / 0.181 & 12.410 / 31.708 & 0 / 0 \\
 Premature-stop rate & 3.75 & -0.010 / -0.386 & 0.000 / 0.841 & 12.410 / 31.942 & 0 / 2 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Source weighting sensitivity at fixed caps on held-out LCBench. Calibration averages per-curve outcomes directly or averages the means of the source workloads or releases. Target means always weight curves equally. Each grid cell gives budget saved followed by realized target risk, both in percent. The savings gap is expanded-grid minus matched-count in percentage points, calculated before rounding.}
+\label{tab:fixedcap-weighting}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Risk & Source cap (\%) & Matched-count & Expanded-grid & Savings gap (pp) \\
+\midrule
+\multicolumn{5}{l}{\textit{Equal per curve}} \\
+Capped regret & 0.25 & 0.00 / 0.000 & 30.66 / 0.092 & 30.66 \\
+Capped regret & 0.50 & 3.65 / 0.000 & 40.42 / 0.218 & 36.76 \\
+Capped regret & 0.75 & 7.00 / 0.000 & 48.01 / 0.422 & 41.02 \\
+Premature-stop rate & 1.25 & 0.00 / 0.000 & 16.57 / 0.114 & 16.57 \\
+Premature-stop rate & 2.50 & 0.00 / 0.000 & 30.66 / 0.571 & 30.66 \\
+Premature-stop rate & 3.75 & 0.00 / 0.000 & 30.25 / 1.114 & 30.25 \\
+\midrule
+\multicolumn{5}{l}{\textit{Equal per workload}} \\
+Capped regret & 0.25 & 2.74 / 0.000 & 34.86 / 0.138 & 32.12 \\
+Capped regret & 0.50 & 11.30 / 0.005 & 41.45 / 0.250 & 30.15 \\
+Capped regret & 0.75 & 17.71 / 0.021 & 46.63 / 0.366 & 28.92 \\
+Premature-stop rate & 1.25 & 0.00 / 0.000 & 26.00 / 0.486 & 26.00 \\
+Premature-stop rate & 2.50 & 0.00 / 0.000 & 30.25 / 1.114 & 30.25 \\
+Premature-stop rate & 3.75 & 3.65 / 0.000 & 34.86 / 1.200 & 31.20 \\
+\midrule
+\multicolumn{5}{l}{\textit{Equal per release}} \\
+Capped regret & 0.25 & 0.00 / 0.000 & 22.90 / 0.037 & 22.90 \\
+Capped regret & 0.50 & 0.00 / 0.000 & 34.86 / 0.138 & 34.86 \\
+Capped regret & 0.75 & 0.00 / 0.000 & 36.16 / 0.184 & 36.16 \\
+Premature-stop rate & 1.25 & 0.00 / 0.000 & 0.00 / 0.000 & 0.00 \\
+Premature-stop rate & 2.50 & 0.00 / 0.000 & 22.90 / 0.200 & 22.90 \\
+Premature-stop rate & 3.75 & 0.00 / 0.000 & 30.66 / 0.571 & 30.66 \\
 \bottomrule
 \end{tabular*}
 \end{table}

@@ -778,6 +778,73 @@ def check_paired_fixed_caps(audit: Audit, grid_report: list[str]) -> None:
     check_paired_abs(audit)
 
 
+def check_fixed_cap_weighting(audit: Audit) -> None:
+    from experiments.jmlr.fixedcap_weighting import JSON_OUTPUT, MD_OUTPUT, WEIGHTINGS, markdown, replay
+
+    filename = JSON_OUTPUT.name
+    try:
+        report = archive(filename)
+        replayed = json.loads(json.dumps(replay(RESULTS)))
+        markdown_current = MD_OUTPUT.read_text(encoding="utf-8") == markdown(report)
+    except (AssertionError, OSError, ValueError, KeyError, TypeError) as exc:
+        audit.record(0, "UNMATCHED", f"Fixed-cap source weighting: {exc}")
+        return
+    audit.assertion(0, "Weighting JSON matches replay", True, report == replayed, filename)
+    audit.assertion(0, "Weighting markdown matches JSON", True, markdown_current, MD_OUTPUT.name)
+
+    table = re.search(r"\\label\{tab:fixedcap-weighting\}(.*?)\\end\{table\}", audit.text, re.S)
+    if table is None:
+        audit.record(0, "UNMATCHED", "Missing fixed-cap source weighting table")
+        return
+    paths = {
+        (weighting, risk, point["source_cap_pct"]): ("weightings", weighting, risk, index)
+        for weighting in WEIGHTINGS
+        for risk in RISKS
+        for index, point in enumerate(report["weightings"][weighting][risk])
+    }
+    risk_labels = {"Capped regret": CAPPED, "Premature-stop rate": PREMATURE}
+    seen = set()
+    for weighting, label in WEIGHTINGS.items():
+        section = re.search(r"\\textit\{" + re.escape(label) + r"\}\}[^\n]*\n(.*?)\\(?:midrule|bottomrule)",
+                            table[1], re.S)
+        if section is None:
+            audit.record(table.start(), "UNMATCHED", f"Missing weighting table section {label}")
+            continue
+        for row in re.finditer(r"^(Capped regret|Premature-stop rate) & (\d+\.\d+) & .+$", section[1], re.M):
+            point = (weighting, risk_labels[row[1]], float(row[2]))
+            offset = table.start(1) + section.start(1) + row.start()
+            if point in seen or point not in paths:
+                audit.record(offset, "UNMATCHED", f"Unexpected weighting table row {point}")
+                continue
+            seen.add(point)
+            path = paths[point]
+            fields = [key(filename, *path, "source_cap_pct")]
+            fields.extend(key(filename, *path, grid, field)
+                          for grid in ("matched", "expanded") for field in ("saved_pct", "risk_pct"))
+            fields.append(key(filename, *path, "savings_gap_pp"))
+            audit.numbers(offset, row[0], fields, f"Weighting {label}, {row[1]}")
+    audit.assertion(table.start(), "Weighting table covers every reported cap", True, seen == set(paths), filename)
+
+    highest_regret_cap = max(cap for _, risk, cap in paths if risk == CAPPED)
+    lowest_premature_cap = min(cap for _, risk, cap in paths if risk == PREMATURE)
+    audit.sentence("The main results weight source curves equally")
+    audit.sentence(r"At the {n}\% capped-regret cap, the expanded-grid savings advantage",
+                   key(filename, *paths["curve", CAPPED, highest_regret_cap], "source_cap_pct"),
+                   *(key(filename, *paths[weighting, CAPPED, highest_regret_cap], "savings_gap_pp")
+                     for weighting in WEIGHTINGS))
+    matched_release = [key(filename, *path, "matched", "saved_pct")
+                       for (weighting, _, _), path in paths.items() if weighting == "release"]
+    maximum = max(matched_release, key=lambda e: e.value)
+    audit.sentence("With equal release weights, matched-count patience saves", maximum)
+    strict = key(filename, *paths["release", PREMATURE, lowest_premature_cap])
+    offset = audit.sentence(r"At the {n}\% premature-stop cap under equal release weights",
+                            key(filename, *paths["release", PREMATURE, lowest_premature_cap], "source_cap_pct"))
+    audit.assertion(offset, "Expanded-grid uses full-budget fallback and both savings vanish", True,
+                    strict.value["expanded"]["setting"] is None
+                    and strict.value["matched"]["saved_pct"] == strict.value["expanded"]["saved_pct"] == 0,
+                    strict.source)
+
+
 def check_fixed_cap_testacc(audit: Audit) -> None:
     from experiments.jmlr.fixedcap_testacc import OUTPUT, TAIL_PERCENTILE, WORKLOAD_DROP_PP, markdown, replay
 
@@ -1735,6 +1802,7 @@ def main() -> int:
     check_fixed_cap_grids(audit, operating, grid_report)
     check_paired_fixed_caps(audit, grid_report)
     check_fixed_cap_testacc(audit)
+    check_fixed_cap_weighting(audit)
     bibliography = PAPER.with_name("refs.bib").read_text(encoding="utf-8")
     domhan = re.search(r"@inproceedings\{domhan2015,.*?pages\s*=\s*\{(\d+--\d+)\}", bibliography, re.S)
     audit.assertion(0, "Domhan bibliography page range", True, domhan[1] == "3460--3467" if domhan else None,
