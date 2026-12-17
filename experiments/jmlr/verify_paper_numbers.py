@@ -525,6 +525,10 @@ def check_lcbench_release_caps(audit: Audit, phrase: str, files: tuple[str, ...]
 
 
 def check_lcbench_calibration(audit: Audit, cap: Evidence) -> None:
+    from experiments import generalization as G
+    from experiments.jmlr import phase2_public as curves
+    from experiments.jmlr.fixedcap_testacc import Curve, outcome
+
     settings = []
     for file in (PAIRED_EXPANDED, PAIRED_MATCHED):
         upper = key(file, "panels", LC, "comparison", CAPPED, "cap_range", 1)
@@ -541,13 +545,40 @@ def check_lcbench_calibration(audit: Audit, cap: Evidence) -> None:
     horizons = {horizon for workload in cohort.value.values() for horizon in workload["evaluations"]}
     counts = {max(1, round(expanded.value[0] * horizon)) for horizon in horizons}
     effective_count = derive(counts.pop() if len(counts) == 1 else None, cohort, expanded, operation="rounded target count")
-    audit.sentence("Source calibration selects",
-                   derive(100 * expanded.value[0], expanded, operation="selected fraction in percent"), effective_count)
-    position = audit.sentence("The matched-count grid offers the same count",
-                              derive(matched.value[0], matched, operation="selected absolute count"))
+    position = audit.sentence(
+        r"At the {n}\% source cap, calibration selected",
+        cap, derive(100 * expanded.value[0], expanded, operation="selected fraction in percent"),
+        derive(100 * expanded.value[1], expanded, operation="selected minimum improvement in percent"),
+        effective_count,
+    )
     matched_grid = key(PAIRED_MATCHED, "config", "patience_grid")
     audit.assertion(position, "Matched-count grid offers the same target setting", True,
                     [effective_count.value, expanded.value[1]] in matched_grid.value, matched_grid.source)
+    audit.sentence(
+        "The matched-count grid selected count",
+        derive(matched.value[0], matched, operation="selected absolute count"),
+        derive(100 * matched.value[1], matched, operation="selected minimum improvement in percent"),
+    )
+
+    own_files = [ROOT / "experiments/data_v2" / f"curves_{name}.jsonl" for name in G.WORKLOAD_LABELS]
+    runs = [json.loads(line) for path in own_files
+            for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    for benchmark, path in (("nb201", curves.NB201_OUTPUT), ("pd1", curves.PD1_OUTPUT)):
+        groups, _ = curves.read_public(path, benchmark)
+        runs.extend(run for group in groups.values() for run in group)
+    fold_size = key(PAIRED_EXPANDED, "panels", LC, "folds", "lcbench", "training_curves")
+    source = "archived own v2, NAS-Bench-201, and PD1 validation traces"
+    audit.assertion(position, "Worked example covers the full archived source fold", True,
+                    len(runs) == fold_size.value, f"{source}; {fold_size.source}")
+    source_curves = [Curve(run["val_loss"], curves.metrics_at_each_epoch(run), False) for run in runs]
+    metric, _ = curves.RISKS[CAPPED]
+    fixed = (effective_count.value, expanded.value[1])
+    fraction = tuple(expanded.value)
+    audit.sentence(
+        "Applying that fixed count and minimum improvement",
+        *(Evidence(mean(float(outcome(curve, setting)[metric]) for curve in source_curves),
+                   f"{source}, replayed with {setting}") for setting in (fixed, fraction)),
+    )
 
 
 class WorkloadSummary(NamedTuple):
@@ -781,7 +812,9 @@ def check_paired_fixed_caps(audit: Audit, grid_report: list[str]) -> None:
 
 
 def check_common_realized_risk(audit: Audit) -> None:
-    from experiments.jmlr.fixedcap_common_risk import OUTPUT, compare, markdown, self_check
+    from experiments.jmlr.fixedcap_common_risk import CEILINGS_PCT, OUTPUT, compare, markdown, self_check
+    from experiments.jmlr.fixedcap_testacc import SAVED, load_curves, outcome
+    from experiments.jmlr.phase2_public import RISKS as REPLAY_RISKS
 
     try:
         self_check()
@@ -825,6 +858,32 @@ def check_common_realized_risk(audit: Audit) -> None:
                     and loose.matched_saved_pct < loose.expanded_saved_pct, report)
     audit.sentence("At a realized LCBench capped-regret ceiling of",
                    *(Evidence(value, report) for value in tight))
+
+    target = [curve for group in load_curves("lcbench").values() for curve in group.values()]
+    metric, _ = REPLAY_RISKS[CAPPED]
+
+    @cache
+    def replay(setting: tuple[float, float]) -> tuple[float, float]:
+        outcomes = [outcome(curve, setting) for curve in target]
+        return (mean(float(row[SAVED]) for row in outcomes), mean(float(row[metric]) for row in outcomes))
+
+    def best_candidate(ceiling: float, file: str) -> Evidence:
+        grid = key(file, "config", "patience_grid")
+        results = [replay(tuple(setting)) for setting in grid.value]
+        saved = max((saved for saved, risk in results if risk <= ceiling), default=0.0)
+        return derive(saved, grid, operation=f"replayed all settings on archived LCBench curves at ceiling {ceiling:g}%")
+
+    middle_ceiling, loose_ceiling = CEILINGS_PCT[1:]
+    audit.sentence(
+        "Across all archived candidate settings",
+        *(best_candidate(middle_ceiling, file) for file in (PAIRED_MATCHED, PAIRED_EXPANDED)),
+        Evidence(middle_ceiling, report),
+    )
+    matched = best_candidate(loose_ceiling, PAIRED_MATCHED)
+    expanded = best_candidate(loose_ceiling, PAIRED_EXPANDED)
+    position = audit.sentence("Both grids reached", matched, Evidence(loose_ceiling, report))
+    audit.assertion(position, "All-candidate savings tie at the loose ceiling", True,
+                    matched.value == expanded.value, f"{matched.source}; {expanded.source}")
 
 
 def check_pd1_step_savings(audit: Audit) -> None:
@@ -948,6 +1007,8 @@ def check_round16_replays(audit: Audit) -> None:
     audit.sentence(r"At the full-source {n}\% capped-regret cap, expanded-grid and matched-count",
                    *(resource(value) for value in (top.cap, top.expanded_time, top.matched_time,
                                                    top.expanded_epochs, top.matched_epochs)))
+    audit.sentence(r"At the {n}\% LCBench capped-regret source cap, expanded-grid and matched-count",
+                   *(resource(value) for value in (top.cap, top.expanded_time, top.matched_time)))
     position = audit.sentence("The shared realized-risk comparison on PD1 gives a different ordering")
     audit.assertion(position, "PD1 total-step ranking varies with the realized ceiling", True,
                     {matched > expanded for _, matched, expanded in resource_report.common_risk} == {True, False},
@@ -958,6 +1019,8 @@ def check_round16_replays(audit: Audit) -> None:
                 and row.workload_interval[0] > 0 and row.dataset_interval[0] < 0 < row.dataset_interval[1]]
     audit.sentence("Across {n} paired draws", cluster(clusters.N_DRAWS), *(cluster(row.cap) for row in crossing),
                    Evidence(0, "null difference in savings"))
+    audit.sentence("Grouping PD1 workloads by dataset", Evidence(0, "null difference in savings"),
+                   *(cluster(row.cap) for row in crossing))
     caption = re.search(r"^\\caption\{(Full-source LOBO PD1 total optimizer-step savings.*?)\}$", audit.text, re.M)
     if caption:
         audit.numbers(caption.start(1), caption[1], [resource(resource_report.pd1_points)], "PD1 sweep size")
@@ -1355,6 +1418,18 @@ def check_matched_count(audit: Audit, fraction_grid: Evidence) -> None:
     audit.assertion(definition, "matched-count and fraction-only delta sets agree", True,
                     {d for _, d in settings} == {d for _, d in fraction_grid.value},
                     f"{grid.source}, {fraction_grid.source}")
+    original = key(PAIRED_ABS, "config", "patience_grid")
+    matched_counts = {k for k, _ in settings}
+    original_counts = {k for k, _ in original.value}
+    omitted = original_counts - matched_counts
+    audit.sentence("The matched-count grid omits count",
+                   derive(next(iter(omitted)) if len(omitted) == 1 else None,
+                          original, grid, operation="sole omitted original count"))
+    expanded = key(EXPANDED, "config", "patience_grid")
+    overlap = audit.sentence("The matched-count and expanded grids share absolute counts")
+    audit.assertion(overlap, "Expanded and matched-count grids have shared settings", True,
+                    bool({tuple(setting) for setting in expanded.value} & {tuple(setting) for setting in settings}),
+                    f"{expanded.source}, {grid.source}")
 
     files = (MATCHED, FRACTION, EXPANDED, ABSOLUTE)
     areas = {
@@ -1959,8 +2034,29 @@ def check_protocol_numbers(audit: Audit) -> None:
           *implementation(rule, "plateau > 0.55 and lr_benefit > 0.4", .55, .4), *implementation(rule, '"continue": 10.0', 10))
     write("Its stopping score is", *implementation("experiments/jmlr/lcpfn_scores.py", "100 * (1 - p)", 100, 1))
     write("The source-calibrated grid includes score", cfg("thresholds", -1), Evidence(.95, "Adriaensen et al. (2023)"))
-    write("The implementation uses validation accuracy", *implementation("experiments/jmlr/lcpfn_scores.py",
-                                                                          "MAX_CTX = 4, 2, 100.0, 100", 100))
+    lcpfn_scores = "experiments/jmlr/lcpfn_scores.py"
+    write("We use logged evaluation indices",
+          *implementation(lcpfn_scores, "MAX_X, MAX_CTX = 4, 2, 100.0, 100", 100),
+          *implementation(lcpfn_scores, "return e if T <= MAX_X else 1 + (MAX_X - 1) * (e - 1) / (T - 1)", 1, 100))
+    write("We subsample prefixes longer than",
+          *implementation(lcpfn_scores, "MAX_X, MAX_CTX = 4, 2, 100.0, 100", 100))
+    provenance = re.search(
+        r"The archived scores used \\texttt\{lcpfn\} version (\d+\.\d+\.\d+) with its default checkpoint,"
+        r" whose SHA-(\d+) digest is \\path\{([a-f0-9]+)\}\.", audit.text,
+    )
+    # The archived score JSON has no metadata. Pin the identifiers recovered from the original venv
+    # named by run_lcpfn.cmd so the paper audit can also run without that local installation.
+    source = "run_lcpfn.cmd scoring environment: lcpfn wheel metadata and default checkpoint bytes"
+    if provenance:
+        version, bits, digest = provenance.groups()
+        audit.assertion(provenance.start(), "LC-PFN package version", True, version == "0.1.3", source)
+        for component in re.finditer(r"\d+", version):
+            audit.checked.add(provenance.start(1) + component.start())
+        audit.number(provenance.start(2), bits, Evidence(256, source), "LC-PFN checkpoint digest algorithm")
+        audit.assertion(provenance.start(), "LC-PFN default checkpoint digest", True,
+                        digest == "195df6bafff54addf3535ceb15944d1f6d48924221911f7b48517dab2e0e7b84", source)
+    else:
+        audit.record(0, "UNMATCHED", "Missing LC-PFN package and checkpoint provenance")
     write("Equal finite losses yield", zero)
     write("If a candidate has undefined regret", Evidence(3, f"{CAPPED}, {MEAN}, {PREMATURE}"))
     deltas = sorted({d for _, d in grid.value})
@@ -2076,6 +2172,10 @@ def main() -> int:
     check_fixed_cap_testacc(audit)
     check_fixed_cap_weighting(audit)
     bibliography = PAPER.with_name("refs.bib").read_text(encoding="utf-8")
+    ifbo = re.search(r"@inproceedings\{rakotoarison2024,(.*?)^\}", bibliography, re.S | re.M)
+    audit.assertion(0, "In-Context Freeze-Thaw bibliography title", True,
+                    "title = {In-Context Freeze-Thaw {Bayesian} Optimization for Hyperparameter Optimization}" in ifbo[1]
+                    if ifbo else None, "https://proceedings.mlr.press/v235/rakotoarison24a.html")
     prechelt = re.search(r"@incollection\{prechelt1998,(.*?)^\}", bibliography, re.S | re.M)
     audit.assertion(0, "Prechelt bibliography chapter editors", True,
                     r'editor = {Genevieve B. Orr and Klaus-Robert M{\"u}ller}' in prechelt[1] if prechelt else None,
