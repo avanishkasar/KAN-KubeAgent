@@ -932,7 +932,7 @@ def check_pd1_step_savings(audit: Audit) -> None:
     both_miss = all(min(row.matched_risk_pct, row.expanded_risk_pct) > row.cap_pct for row in premature)
     for phrase, fields in (
         ("On held-out PD1, both grids exceeded all", (evidence(len(premature)),)),
-        ("On held-out PD1, the combined grid and the corresponding fixed counts exceeded", ()),
+        ("Both PD1 grids exceeded the displayed premature-stop caps", ()),
     ):
         audit.assertion(audit.sentence(phrase, *fields), "Both PD1 grids miss the displayed premature-stop caps",
                         True, both_miss, report)
@@ -950,8 +950,8 @@ def check_pd1_step_savings(audit: Audit) -> None:
                               evidence(len(rows)))
     audit.assertion(position, "Matched-count PD1 total-step savings lead at all caps", True, matched_total_leads, report)
     audit.assertion(audit.sentence("The fixed counts saved more total optimizer steps"),
-                    "PD1 total-step savings and risk are higher for matched-count at every cap", True,
-                    matched_total_leads and lower_risk, report)
+                    "PD1 total-step savings are higher for matched-count at every cap", True,
+                    matched_total_leads, report)
 
 
 def check_replay_table(audit: Audit, label: str, rows: list[tuple[str, tuple[float, ...]]],
@@ -1026,6 +1026,56 @@ def check_round16_replays(audit: Audit) -> None:
         audit.numbers(caption.start(1), caption[1], [resource(resource_report.pd1_points)], "PD1 sweep size")
     else:
         audit.record(0, "UNMATCHED", "Missing PD1 common-risk caption")
+
+
+def check_round18_pd1(audit: Audit) -> None:
+    from experiments.jmlr import fixedcap_pd1_test_coverage as coverage
+
+    try:
+        coverage.self_check()
+        replay = coverage.replay(RESULTS)
+        report_current = coverage.OUTPUT.read_text(encoding="utf-8") == coverage.markdown(replay)
+    except (AssertionError, OSError, ValueError, KeyError, TypeError) as exc:
+        audit.record(0, "UNMATCHED", f"PD1 test coverage and candidate sweep: {exc}")
+        return
+    source = coverage.OUTPUT.relative_to(RESULTS).as_posix()
+    audit.assertion(0, "PD1 test coverage and candidate sweep report matches replay", True, report_current, source)
+
+    def evidence(value: float) -> Evidence:
+        return Evidence(value, source)
+
+    matched, expanded = (replay.fixed_caps[grid] for grid in ("matched", "expanded"))
+    reversal = matched.keys() == expanded.keys() and bool(matched) and all(
+        expanded[key].release_risk_pct < point.release_risk_pct
+        and expanded[key].covered_risk_pct > point.covered_risk_pct
+        and expanded[key].mean_drop_pp > point.mean_drop_pp
+        for key, point in matched.items()
+    )
+    audit.sentence("On the {n} PD1 runs with complete test-accuracy trajectories", evidence(replay.covered_runs))
+    for phrase, numbers in (
+        ("Expanded-grid patience had higher realized validation risk and larger", (evidence(len(matched)),)),
+        ("Expanded-grid risk was lower across PD1 and higher", ()),
+        ("On PD1 runs with complete test accuracy, expanded-grid patience had higher risk", ()),
+    ):
+        position = audit.sentence(phrase, *numbers)
+        audit.assertion(position, "PD1 risk ordering reverses and expanded-grid test accuracy falls more",
+                        True, reversal, source)
+    cap = min(cap for risk, cap in matched if risk == CAPPED)
+    left, right = expanded[CAPPED, cap], matched[CAPPED, cap]
+    audit.sentence(r"At the {n}\% capped-regret source cap on this subset", evidence(cap),
+                   evidence(left.covered_risk_pct), evidence(right.covered_risk_pct))
+    audit.sentence("Mean test accuracy fell by", evidence(left.mean_drop_pp), evidence(right.mean_drop_pp))
+
+    matched_best, expanded_best = (replay.best[grid] for grid in ("matched", "expanded"))
+    low, high = sorted(matched_best)
+    audit.sentence("Replaying every candidate on PD1", evidence(matched_best[low].total_saved_pct),
+                   evidence(expanded_best[low].total_saved_pct), evidence(low))
+    best = matched_best[high]
+    count, delta = best.setting if best.setting is not None else (None, None)
+    position = audit.sentence(r"At {n}\%, both reached", evidence(high), evidence(best.total_saved_pct),
+                              Evidence(count, source), Evidence(delta * 100 if delta is not None else None, source))
+    audit.assertion(position, "PD1 full candidates tie at the upper ceiling with the same setting", True,
+                    best == expanded_best[high], source)
 
 
 def check_dense_deadline_grid(audit: Audit) -> None:
@@ -2167,6 +2217,7 @@ def main() -> int:
     check_common_realized_risk(audit)
     check_pd1_step_savings(audit)
     check_round16_replays(audit)
+    check_round18_pd1(audit)
     check_dense_deadline_grid(audit)
     check_source_workload_bootstrap(audit)
     check_fixed_cap_testacc(audit)
@@ -2201,6 +2252,12 @@ def main() -> int:
         audit.assertion(0, f"GRADSTOP bibliography {field}", True,
                         actual[1] == expected if actual else None,
                         "https://researchr.org/publication/JamshidiSHLBP25/bibtex")
+    editors = (
+        r"In{\^e}s Lynce and Nello Murano and Mauro Vallati and Serena Villata and "
+        "Federico Chesani and Michela Milano and Andrea Omicini and Mehdi Dastani"
+    )
+    audit.assertion(0, "GRADSTOP proceedings editors", True, f"editor    = {{{editors}}}" in gradstop[1]
+                    if gradstop else None, "https://www.iospress.com/catalog/books/ecai-2025")
     check_prose(audit, operating)
     check_protocol_numbers(audit)
     check_secondary_results(audit)
