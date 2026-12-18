@@ -856,7 +856,7 @@ def check_common_realized_risk(audit: Audit) -> None:
                     tight.matched_saved_pct > tight.expanded_saved_pct
                     and middle.matched_saved_pct == middle.expanded_saved_pct
                     and loose.matched_saved_pct < loose.expanded_saved_pct, report)
-    audit.sentence("At a realized LCBench capped-regret ceiling of",
+    audit.sentence("Among the full-source-calibrated policies, the best retrospective savings",
                    *(Evidence(value, report) for value in tight))
 
     target = [curve for group in load_curves("lcbench").values() for curve in group.values()]
@@ -949,9 +949,16 @@ def check_pd1_step_savings(audit: Audit) -> None:
     position = audit.sentence("Matched-count patience saved a greater share of total steps", evidence(expanded_run_leads),
                               evidence(len(rows)))
     audit.assertion(position, "Matched-count PD1 total-step savings lead at all caps", True, matched_total_leads, report)
-    audit.assertion(audit.sentence("The fixed counts saved more total optimizer steps"),
-                    "PD1 total-step savings are higher for matched-count at every cap", True,
-                    matched_total_leads, report)
+    for phrase in (
+        "At the {n} displayed PD1 caps, matched-count patience saved more total optimizer steps",
+        "Matched-count patience also exceeded the displayed capped-regret caps and saved more total "
+        "optimizer steps at all {n} displayed caps",
+    ):
+        audit.assertion(audit.sentence(phrase, evidence(len(rows))),
+                        "Matched-count saves more total optimizer steps at the displayed PD1 caps", True,
+                        matched_total_leads, report)
+    audit.assertion(audit.sentence("Expanded-grid patience had lower release-wide risk at those caps"),
+                    "Expanded-grid has lower release-wide risk at the displayed PD1 caps", True, lower_risk, report)
 
 
 def check_replay_table(audit: Audit, label: str, rows: list[tuple[str, tuple[float, ...]]],
@@ -1054,7 +1061,7 @@ def check_round18_pd1(audit: Audit) -> None:
     audit.sentence("On the {n} PD1 runs with complete test-accuracy trajectories", evidence(replay.covered_runs))
     for phrase, numbers in (
         ("Expanded-grid patience had higher realized validation risk and larger", (evidence(len(matched)),)),
-        ("Expanded-grid risk was lower across PD1 and higher", ()),
+        ("Expanded-grid risk was lower release-wide and higher on test-covered runs, where accuracy fell more", ()),
         ("On PD1 runs with complete test accuracy, expanded-grid patience had higher risk", ()),
     ):
         position = audit.sentence(phrase, *numbers)
@@ -2085,6 +2092,20 @@ def check_protocol_numbers(audit: Audit) -> None:
     write("Its stopping score is", *implementation("experiments/jmlr/lcpfn_scores.py", "100 * (1 - p)", 100, 1))
     write("The source-calibrated grid includes score", cfg("thresholds", -1), Evidence(.95, "Adriaensen et al. (2023)"))
     lcpfn_scores = "experiments/jmlr/lcpfn_scores.py"
+    published_rule = (
+        "The published rule checks improvement probabilities against a cross-run incumbent at each "
+        r"remaining evaluation \citep[Section~4.3]{adriaensen2023}"
+    )
+    audit.assertion(audit.sentence("The published rule checks"), "Published LC-PFN incumbent and prediction horizon",
+                    True, published_rule in audit.text, "https://arxiv.org/html/2310.20447#S4.SS3")
+    adaptation = audit.sentence("Our adaptation checks improvement over the current run's best observed "
+                                "validation accuracy at the final evaluation")
+    scorer = (ROOT / lcpfn_scores).read_text(encoding="utf-8")
+    audit.assertion(adaptation, "LC-PFN predicts at the final evaluation against the best observed validation accuracy",
+                    True, all(fragment in scorer for fragment in (
+                        'r["val_acc"]', 'np.r_[x[ctx], x[T - 1]]', 'np.nanmax(acc[ok, :seen], axis=1)',
+                        'crit.pi(logits, best)',
+                    )), lcpfn_scores)
     write("We use logged evaluation indices",
           *implementation(lcpfn_scores, "MAX_X, MAX_CTX = 4, 2, 100.0, 100", 100),
           *implementation(lcpfn_scores, "return e if T <= MAX_X else 1 + (MAX_X - 1) * (e - 1) / (T - 1)", 1, 100))
@@ -2201,6 +2222,34 @@ def check_repeated_numbers(audit: Audit) -> None:
         audit.number(m.start(1), m[1], e, "model feature count")
 
 
+def check_lcbench_dataset(audit: Audit, bibliography: str) -> None:
+    # Verified metadata from the versioned DataCite record keeps the audit offline.
+    doi = "10.6084/m9.figshare.11662428.v1"
+    source = f"https://api.datacite.org/dois/{doi}"
+    url = f"https://doi.org/{doi}"
+    year = 2020
+    entry = re.search(r"@misc\{zimmer2020lcbench,(.*?)^\}", bibliography, re.S | re.M)
+    for field, expected in (
+        ("author", "Lucas Zimmer"),
+        ("title", r"{data\_2k.zip}"),
+        ("howpublished", "figshare"),
+        ("year", str(year)),
+        ("doi", doi),
+        ("url", url),
+    ):
+        actual = re.search(rf"^\s*{field}\s*=\s*\{{(.*)\}},?$", entry[1], re.M) if entry else None
+        audit.assertion(0, f"LCBench dataset bibliography {field}", True, actual[1] == expected if actual else None,
+                        source)
+    citation = r"\texttt{data\_2k.zip} archive \citep{zimmer2021,zimmer2020lcbench}"
+    audit.assertion(audit.sentence("LCBench supplies"), "LCBench archive cites the paper and versioned dataset", True,
+                    citation in audit.text, source)
+    audit.sentence(
+        r"The LCBench curves are derived from Zimmer's \texttt{data\_2k.zip} release (figshare, {n}, "
+        rf"DOI \url{{{url}}}), distributed under CC BY",
+        Evidence(year, source), Evidence(4.0, f"{source} CC BY license"),
+    )
+
+
 def main() -> int:
     audit = Audit(PAPER.read_text(encoding="utf-8"))
     audit.assertion(0, "Descriptive frontier tables have no significance notation", True,
@@ -2223,6 +2272,7 @@ def main() -> int:
     check_fixed_cap_testacc(audit)
     check_fixed_cap_weighting(audit)
     bibliography = PAPER.with_name("refs.bib").read_text(encoding="utf-8")
+    check_lcbench_dataset(audit, bibliography)
     ifbo = re.search(r"@inproceedings\{rakotoarison2024,(.*?)^\}", bibliography, re.S | re.M)
     audit.assertion(0, "In-Context Freeze-Thaw bibliography title", True,
                     "title = {In-Context Freeze-Thaw {Bayesian} Optimization for Hyperparameter Optimization}" in ifbo[1]
