@@ -94,6 +94,7 @@ def formula(output_dir: Path = DIR) -> None:
     # TMLR prints the figure at the full 6.5-inch text width.
     font_size = 9
     fig, axes = plt.subplots(1, 4, figsize=(6.5, 2.4), sharey=True, layout="constrained")
+    fig.get_layout_engine().set(w_pad=5 / 72)
     for j, ax in enumerate(axes):
         for lab, color, text in (("hindsight", "#1f6fb4", "Hindsight labels"), ("rule", "#d07a1f", "Rule labels")):
             c = np.array(curves[lab][j])
@@ -106,7 +107,7 @@ def formula(output_dir: Path = DIR) -> None:
         ax.xaxis.set_major_locator(MaxNLocator(nbins=3))
         ax.grid(alpha=0.25)
         ax.spines[["top", "right"]].set_visible(False)
-    axes[0].set_ylabel("Change in stop score", fontsize=font_size)
+    axes[0].set_ylabel("Change in mean\nstop score (points)", fontsize=font_size)
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside upper center", ncol=2, frameon=False, fontsize=font_size)
     fig.savefig(output_dir / "fig_formula.pdf")

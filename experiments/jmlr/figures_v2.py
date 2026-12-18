@@ -89,7 +89,8 @@ def table(results: dict[str, dict[str, Panel]]) -> None:
 
 
 def frontier(results: dict[str, dict[str, Panel]], output_dir: Path = DIR) -> None:
-    fig, axes = plt.subplots(2, 2, figsize=(9, 5.2), sharex="col")
+    font_size = 9.5
+    fig, axes = plt.subplots(2, 2, figsize=(6.5, 5.0), sharex="col")
     for column, risk in enumerate(RISKS):
         saved_ax, risk_ax = axes[:, column]
         cap_max = 0.0
@@ -102,18 +103,19 @@ def frontier(results: dict[str, dict[str, Panel]], output_dir: Path = DIR) -> No
             saved_ax.plot(caps, points["saved"], color=color, ls=linestyle, label=label)
             risk_ax.plot(caps, points["risk"], color=color, ls=linestyle)
         risk_ax.plot([0, cap_max], [0, cap_max], color="#999999", lw=0.8, ls=":", label="risk = cap")
-        saved_ax.set_title(RISK_LABEL[risk], fontsize=9)
-        risk_ax.set_xlabel("source risk cap (%)")
+        saved_ax.set_title(RISK_LABEL[risk], fontsize=font_size)
+        risk_ax.set_xlabel("Source risk cap (%)", fontsize=font_size)
         for ax in (saved_ax, risk_ax):
+            ax.tick_params(labelsize=font_size)
             ax.grid(alpha=0.25)
             ax.spines[["top", "right"]].set_visible(False)
-    axes[0, 0].set_ylabel("recorded budget saved (%)")
-    axes[1, 0].set_ylabel("target risk (%)")
-    axes[1, 0].legend(frameon=False, fontsize=8)
+    axes[0, 0].set_ylabel("Mean epochs saved\nper run (%)", fontsize=font_size)
+    axes[1, 0].set_ylabel("Target risk (%)", fontsize=font_size)
+    axes[1, 0].legend(frameon=False, fontsize=font_size)
     fig.suptitle("Held-out benchmark: LCBench", fontsize=11)
     handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False, fontsize=8)
-    fig.tight_layout(rect=(0, 0.085, 1, 1))
+    fig.legend(handles, labels, loc="lower center", ncol=2, frameon=False, fontsize=font_size)
+    fig.tight_layout(rect=(0, 0.13, 1, 1))
     fig.savefig(output_dir / "fig_frontier_v2.pdf")
     if output_dir == DIR:
         fig.savefig(output_dir / "fig_frontier_v2.png", dpi=150)

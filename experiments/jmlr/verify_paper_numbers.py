@@ -58,7 +58,7 @@ WORDS = {word: str(i) for i, word in enumerate(
 )}
 NUMBER = re.compile(r"(?<!\w)(?:[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|"
                     + "|".join(WORDS) + r")(?!\w)", re.IGNORECASE)
-IDENTIFIERS = re.compile(r"\b(?:PD1|own v2|NAS-Bench-201|CIFAR-10-valid|leave-one-benchmark-out)\b|"
+IDENTIFIERS = re.compile(r"\b(?:PD1|own v2|NAS-Bench-201|CIFAR-10-valid|leave-one-(?:benchmark|workload)-out)\b|"
                          r"\\(?:cite\w*|ref|label)\{[^}]*\}", re.IGNORECASE)
 
 
@@ -200,11 +200,15 @@ def control_fields(table: str, panel: str, column: int, risk: str) -> list[Evide
 def check_tables(audit: Audit, operating: list[str]) -> None:
     tables: Counter[str] = Counter()
     for match in re.finditer(r"\\begin\{table\}.*?\\end\{table\}", audit.text, re.DOTALL):
-        table = re.search(r"\\label\{tab:(controls|prechelt|delay-control|operating)\}", match[0])
+        table = re.search(
+            r"\\label\{tab:(controls|prechelt|delay-control|operating)\}"
+            r"|\\tablecontinuation\{tab:(controls)\}", match[0],
+        )
         if table is None:
             continue
-        name = table[1]
-        tables[name] += 1
+        name = table[1] or table[2]
+        part = f"{name} continuation" if table[2] else name
+        tables[part] += 1
         caption = re.search(r"^\\caption\{(.+)\}$", match[0], re.MULTILINE)
         if caption is not None:
             values = caption_values(name, operating)
@@ -231,10 +235,11 @@ def check_tables(audit: Audit, operating: list[str]) -> None:
                 if name != "prechelt" and risk_label not in RISK_LABELS:
                     audit.record(match.start() + row.start(), "UNMATCHED", f"tab:{name} missing risk heading")
                     continue
-                columns = {"controls": 7, "delay-control": 3, "prechelt": 2}[name]
+                columns = {"controls": 5, "controls continuation": 2, "delay-control": 3, "prechelt": 2}[part]
+                first_column = 5 if table[2] else 0
                 if len(cells) != columns + 1:
                     audit.record(match.start() + row.start(), "UNMATCHED", f"tab:{name} {panel_label} expected {columns} data cells")
-                for column, cell in enumerate(cells[1:columns + 1]):
+                for column, cell in enumerate(cells[1:columns + 1], first_column):
                     check_table_cell(audit, match.start() + row.start(1) + cell.start(), cell[0],
                                      control_fields(name, panel, column, RISK_LABELS.get(risk_label, "")),
                                      f"tab:{name} {panel_label} {risk_label}")
@@ -249,7 +254,7 @@ def check_tables(audit: Audit, operating: list[str]) -> None:
                     audit.assertion(match.start(), f"tab:operating {panel_label} {risk_label} row count",
                                     True, row_counts[panel_label, risk_label] == len(operating_fractions(operating)),
                                     "one row per reported cap")
-    for name in ("controls", "delay-control", "prechelt", "operating"):
+    for name in ("controls", "controls continuation", "delay-control", "prechelt", "operating"):
         audit.assertion(0, f"tab:{name} present once", True, tables[name] == 1, "manuscript table labels")
 
 
@@ -330,7 +335,8 @@ def folds(file: str) -> Evidence:
 
 def caption_values(table: str, operating: list[str]) -> list[Evidence]:
     if table == "operating":
-        return operating_fractions(operating)
+        features = key(EXPANDED, "config", "features")
+        return [*operating_fractions(operating), derive(len(features.value), features, operation="feature count")]
     if table == "delay-control":
         return []
     if table == "prechelt":
@@ -431,7 +437,7 @@ def check_fixed_cap_grids(audit: Audit, operating: list[str], grid_report: list[
     maximum = max(s.value for s in matched_savings) if complete and matched_savings else None
     max_savings = derive(maximum, *matched_savings, operation="maximum fixed-cap savings")
     audit.sentence("Matched-count patience saves at most", max_savings)
-    audit.sentence("Rules tuned over the corresponding fixed counts saved at most", max_savings)
+    audit.sentence("Matched-count patience saved at most", max_savings)
 
 
 class PairedCap(NamedTuple):
@@ -549,8 +555,8 @@ def check_lcbench_calibration(audit: Audit, cap: Evidence) -> None:
         r"At the {n}\% source cap, calibration selected",
         cap, derive(100 * expanded.value[0], expanded, operation="selected fraction in percent"),
         derive(100 * expanded.value[1], expanded, operation="selected minimum improvement in percent"),
-        effective_count,
     )
+    audit.sentence("On LCBench, that fraction gives a patience count of", effective_count)
     matched_grid = key(PAIRED_MATCHED, "config", "patience_grid")
     audit.assertion(position, "Matched-count grid offers the same target setting", True,
                     [effective_count.value, expanded.value[1]] in matched_grid.value, matched_grid.source)
@@ -670,8 +676,15 @@ def check_lcbench_table(audit: Audit) -> None:
     else:
         audit.record(table.start(), "UNMATCHED", "Missing LCBench denominator")
     if full_source_above:
-        audit.sentence("The grid combining fractions and counts exceeded each cap on", min(full_source_above, key=lambda e: e.value),
-                       max(full_source_above, key=lambda e: e.value), denominators[0])
+        check_lcbench_release_caps(
+            audit, "Release-average risk stayed below all {n} caps for matched-count and expanded-grid patience",
+            (PAIRED_EXPANDED, PAIRED_MATCHED, FRACTION),
+        )
+        audit.sentence(
+            "Expanded-grid patience exceeded each cap on",
+            min(full_source_above, key=lambda e: e.value),
+            max(full_source_above, key=lambda e: e.value), denominators[0],
+        )
     audit.assertion(table.start(), "LCBench table has all reported caps and mixtures", True,
                     counts == {(m, r): len(CAP_FRACTIONS) for m in mixtures for r in RISKS}, "paired archives")
 
@@ -685,7 +698,7 @@ def check_nb_exclusion_workload_risk(audit: Audit, cap: Evidence) -> None:
                          for file in (PAIRED_NONB_EXPANDED, PAIRED_NONB_MATCHED))
     audit.sentence(r"At the {n}\% capped-regret source cap, expanded-grid patience saves", cap, *expanded[:2])
     audit.sentence("Its mean capped regret exceeds", *expanded[2:])
-    audit.sentence("Matched-count patience saves {n}", *matched[:4])
+    audit.sentence(r"Matched-count patience saves {n}\%, has release-average capped regret", *matched[:4])
     audit.sentence("Its largest per-curve uncapped regret", matched[4])
 
 
@@ -700,65 +713,75 @@ def check_paired_fixed_caps(audit: Audit, grid_report: list[str]) -> None:
     level = Evidence(int(confidence_level[1]) if confidence_level else None, f"{PAIRED_REPORT}#confidence level")
     tail_percentile = re.search(r"\| Left P(\d+) \(%\)", regenerated)
     percentile = Evidence(int(tail_percentile[1]) if tail_percentile else None, f"{PAIRED_REPORT}#tail percentile")
-    tables = [table for table in re.finditer(r"\\begin\{table\}.*?\\end\{table\}", audit.text, re.DOTALL)
-              if r"\label{tab:fixedcap-paired}" in table[0]]
-    audit.assertion(0, "Paired fixed-cap table present once", True, len(tables) == 1, "manuscript table labels")
-    if len(tables) != 1:
-        return
-    table = tables[0]
-    for pattern, fields, label in (
-        (r"^\\caption\{(.+)\}$", [level, percentile], "caption"),
-        (r"^(Panel & .+?)\s*\\\\$", [percentile, percentile], "column headings"),
+    parts = {}
+    for name, marker in (
+        ("estimates", r"\label{tab:fixedcap-paired}"),
+        ("tails", r"\tablecontinuation{tab:fixedcap-paired}"),
     ):
-        match = re.search(pattern, table[0], re.MULTILINE)
+        matches = [table for table in re.finditer(r"\\begin\{table\}.*?\\end\{table\}", audit.text, re.DOTALL)
+                   if marker in table[0]]
+        audit.assertion(0, f"Paired fixed-cap {name} present once", True, len(matches) == 1, "manuscript table")
+        if len(matches) != 1:
+            return
+        parts[name] = matches[0]
+
+    for part, pattern, fields, label in (
+        (parts["estimates"], r"^\\caption\{(.+)\}$", [level, percentile], "caption"),
+        (parts["tails"], r"^(Panel & .+?)\s*\\\\$", [percentile, percentile], "tail column headings"),
+    ):
+        match = re.search(pattern, part[0], re.MULTILINE)
         if match is None:
-            audit.record(table.start(), "UNMATCHED", f"Paired fixed-cap table missing {label}")
+            audit.record(part.start(), "UNMATCHED", f"Paired fixed-cap table missing {label}")
         else:
             numeric_text = re.sub(r"\bP(?=\d+\b)", " ", match[1])
-            audit.numbers(table.start() + match.start(1), numeric_text, fields, f"tab:fixedcap-paired {label}")
+            audit.numbers(part.start() + match.start(1), numeric_text, fields, f"tab:fixedcap-paired {label}")
 
-    risk = ""
-    row_counts: Counter[tuple[str, str]] = Counter()
-    for row in re.finditer(r"^([^\n]+?)\s*\\\\$", table[0], re.MULTILINE):
-        if heading := re.search(r"\\textit\{([^}]+)\}", row[1]):
-            risk = heading[1]
-            continue
-        if " & " not in row[1] or row[1].startswith(("Panel &", "&")):
-            continue
-        panel, *cells = row[1].split(" & ")
-        group = (PANELS.get(panel, ""), risk)
-        index = row_counts[group]
-        row_counts[group] += 1
-        expected_rows = points.get(group, [])
-        offset = table.start() + row.start(1) + len(panel) + len(" & ")
-        label = f"tab:fixedcap-paired {panel} {risk} row {index + 1}"
-        if index >= len(expected_rows) or len(cells) != 9:
-            audit.record(offset, "UNMATCHED", f"{label} missing archive row or malformed table row")
-            continue
-        expected = expected_rows[index]
-        realized = paired_risk_evidence(group[0], RISK_LABELS[risk], index, expected.cap)
-        columns = [[expected.cap], [expected.difference], [expected.lower, expected.upper],
-                   realized[:2], realized[2:], *([field] for field in expected[4:])]
-        for cell, fields in zip(cells, columns, strict=True):
-            audit.numbers(offset, cell, fields, label)
-            offset += len(cell) + len(" & ")
-        for method, observed in zip(("matched-count", "expanded"), realized[:2], strict=True):
-            report_rows = operating_rows(grid_report, panel, risk).get(f"{PAT} ({method})", [])
-            matching = [(line, values) for line, values in report_rows if float(values[2]) == expected.cap.value]
-            if len(matching) == 1 and observed.value is not None:
-                line, values = matching[0]
-                audit.assertion(offset, f"{label} {method} risk agrees with operating points", True,
-                                f"{observed.value:.3f}" == values[5], f"{observed.source}, {GRID_OPERATING}:{line}")
+    for name, part in parts.items():
+        risk = ""
+        row_counts: Counter[tuple[str, str]] = Counter()
+        for row in re.finditer(r"^([^\n]+?)\s*\\\\$", part[0], re.MULTILINE):
+            if heading := re.search(r"\\textit\{([^}]+)\}", row[1]):
+                risk = heading[1]
+                continue
+            if " & " not in row[1] or row[1].lstrip().startswith(("Panel &", "&")):
+                continue
+            panel, *cells = row[1].split(" & ")
+            group = (PANELS.get(panel, ""), risk)
+            index = row_counts[group]
+            row_counts[group] += 1
+            expected_rows = points.get(group, [])
+            offset = part.start() + row.start(1) + len(panel) + len(" & ")
+            label = f"tab:fixedcap-paired {name} {panel} {risk} row {index + 1}"
+            if index >= len(expected_rows) or len(cells) != 5:
+                audit.record(offset, "UNMATCHED", f"{label} missing archive row or malformed table row")
+                continue
+            expected = expected_rows[index]
+            columns = [[expected.cap]]
+            if name == "tails":
+                columns.extend([field] for field in expected[4:])
             else:
-                audit.record(offset, "UNMATCHED", f"{label} missing {method} risk in both sources")
-    audit.assertion(table.start(), "Paired fixed-cap table has every archived row", True,
-                    row_counts == Counter({group: len(rows) for group, rows in points.items()}), sources)
+                realized = paired_risk_evidence(group[0], RISK_LABELS[risk], index, expected.cap)
+                columns.extend(([expected.difference], [expected.lower, expected.upper], realized[:2], realized[2:]))
+                for method, observed in zip(("matched-count", "expanded"), realized[:2], strict=True):
+                    report_rows = operating_rows(grid_report, panel, risk).get(f"{PAT} ({method})", [])
+                    matching = [(line, values) for line, values in report_rows if float(values[2]) == expected.cap.value]
+                    if len(matching) == 1 and observed.value is not None:
+                        line, values = matching[0]
+                        audit.assertion(offset, f"{label} {method} risk agrees with operating points", True,
+                                        f"{observed.value:.3f}" == values[5], f"{observed.source}, {GRID_OPERATING}:{line}")
+                    else:
+                        audit.record(offset, "UNMATCHED", f"{label} missing {method} risk in both sources")
+            for cell, fields in zip(cells, columns, strict=True):
+                audit.numbers(offset, cell, fields, label)
+                offset += len(cell) + len(" & ")
+        audit.assertion(part.start(), f"Paired fixed-cap {name} has every archived row", True,
+                        row_counts == Counter({group: len(rows) for group, rows in points.items()}), sources)
 
     lcb = [row for (panel, _risk), rows in points.items() if panel == LC for row in rows]
     pd1_capped = points.get((PD, "Capped regret"), [])
     all_rows = [row for rows in points.values() for row in rows]
     if not lcb or not pd1_capped:
-        audit.record(table.start(), "UNMATCHED", f"Missing LOBO LCBench or LOBO PD1 capped-regret rows in {sources}")
+        audit.record(parts["estimates"].start(), "UNMATCHED", f"Missing LOBO LCBench or LOBO PD1 capped-regret rows in {sources}")
         return
     null = Evidence(0, "null savings difference")
     differences = [row.difference for row in lcb]
@@ -767,13 +790,13 @@ def check_paired_fixed_caps(audit: Audit, grid_report: list[str]) -> None:
     position = audit.sentence(r"All {n} pointwise paired", Evidence(len(lcb), sources), level, null)
     audit.assertion(position, "Every LOBO LCBench interval is above zero", True,
                     all(row.lower.value > 0 for row in lcb), sources)
-    position = audit.sentence("Against matched-count patience, the LOBO PD1 capped-regret savings intervals include", null,
+    position = audit.sentence("The LOBO PD1 intervals for the savings difference between expanded-grid and matched-count patience include", null,
                               Evidence(sum(row.lower.value <= 0 <= row.upper.value for row in pd1_capped), sources))
     audit.assertion(position, "Every LOBO PD1 capped-regret interval includes zero", True,
                     all(row.lower.value <= 0 <= row.upper.value for row in pd1_capped), sources)
     pd1 = [row for (panel, _risk), rows in points.items() if panel == PD for row in rows]
-    audit.sentence("Across the full-source paired comparisons, the expanded-grid P90",
-                   percentile,
+    audit.sentence("Across the full-source paired comparisons, the",
+                   percentile, percentile,
                    max((row.expanded_p90 for row in all_rows), key=lambda e: e.value),
                    max((row.expanded_max for row in lcb), key=lambda e: e.value),
                    max((row.expanded_max for row in pd1), key=lambda e: e.value))
@@ -793,13 +816,13 @@ def check_paired_fixed_caps(audit: Audit, grid_report: list[str]) -> None:
     highest_cap = lcb_capped[last_index]
     matched_risk, expanded_risk, *_ = paired_risk_evidence(LC, CAPPED, last_index, highest_cap.cap)
     risk_bound = Evidence(0.001, "one unit at the fixed-cap table's three decimal places")
-    position = audit.sentence("At the full-source {n}", highest_cap.cap, highest_cap.difference,
-                              expanded_risk, risk_bound)
+    audit.sentence(r"At the full-source {n}\% capped-regret cap, the savings gap is",
+                   highest_cap.cap, highest_cap.difference)
+    position = audit.sentence("Realized capped regret is", expanded_risk, risk_bound)
     audit.assertion(position, "Matched-count realized risk is strictly below the printed bound",
                     True, matched_risk.value < risk_bound.value if matched_risk.value is not None else None,
                     f"{matched_risk.source} = {matched_risk.value}")
     check_lcbench_calibration(audit, lcb_first.cap)
-    check_lcbench_release_caps(audit, "Release-average risk stayed below", (PAIRED_EXPANDED, PAIRED_MATCHED, FRACTION))
     zero_risk_savings = []
     for file in (PAIRED_MATCHED, PAIRED_EXPANDED):
         saved, risk = (policy(file, LC, PREMATURE, PAT, "points", field) for field in ("saved", "risk"))
@@ -881,7 +904,7 @@ def check_common_realized_risk(audit: Audit) -> None:
     )
     matched = best_candidate(loose_ceiling, PAIRED_MATCHED)
     expanded = best_candidate(loose_ceiling, PAIRED_EXPANDED)
-    position = audit.sentence("Both grids reached", matched, Evidence(loose_ceiling, report))
+    position = audit.sentence("Both grids reach", matched, Evidence(loose_ceiling, report))
     audit.assertion(position, "All-candidate savings tie at the loose ceiling", True,
                     matched.value == expanded.value, f"{matched.source}; {expanded.source}")
 
@@ -924,33 +947,34 @@ def check_pd1_step_savings(audit: Audit) -> None:
     premature = [row for row in rows if row.risk == PREMATURE]
     first = min(capped, key=lambda row: row.cap_pct)
     audit.sentence(r"At the {n}\% PD1 capped-regret source cap", evidence(first.cap_pct),
-                   *(evidence(v) for v in (first.expanded.per_run_pct, first.matched.per_run_pct,
-                                           first.expanded.total_steps_pct, first.matched.total_steps_pct)))
-    audit.sentence("Their realized capped regrets were", evidence(first.expanded_risk_pct),
+                   evidence(first.expanded.per_run_pct), evidence(first.expanded.total_steps_pct))
+    audit.sentence(r"Matched-count patience saves {n}\% per run and",
+                   evidence(first.matched.per_run_pct), evidence(first.matched.total_steps_pct))
+    audit.sentence("Their realized capped regrets are", evidence(first.expanded_risk_pct),
                    evidence(first.matched_risk_pct))
 
     both_miss = all(min(row.matched_risk_pct, row.expanded_risk_pct) > row.cap_pct for row in premature)
     for phrase, fields in (
-        ("On held-out PD1, both grids exceeded all", (evidence(len(premature)),)),
-        ("Both PD1 grids exceeded the displayed premature-stop caps", ()),
+        ("On held-out PD1, both grids exceed all", (evidence(len(premature)),)),
+        ("On the Neural Net Tuning Dataset (PD1), both grids exceeded the displayed premature-stop caps", ()),
     ):
         audit.assertion(audit.sentence(phrase, *fields), "Both PD1 grids miss the displayed premature-stop caps",
                         True, both_miss, report)
     lower_risk = all(row.expanded_risk_pct < row.matched_risk_pct for row in rows)
     matched_total_leads = all(row.matched.total_steps_pct > row.expanded.total_steps_pct for row in rows)
-    position = audit.sentence("Expanded-grid patience had lower realized risk at all", evidence(len(rows)),
+    position = audit.sentence("Expanded-grid patience has lower realized risk at all", evidence(len(rows)),
                               evidence(len(capped)))
     audit.assertion(position, "Expanded PD1 risk is lower at all caps and meets all capped-regret caps", True,
                     lower_risk and all(row.expanded_risk_pct <= row.cap_pct for row in capped), report)
-    audit.assertion(audit.sentence("Matched-count patience exceeded all", evidence(len(rows))),
+    audit.assertion(audit.sentence("Matched-count patience exceeds all", evidence(len(rows))),
                     "Matched-count PD1 risk exceeds all displayed caps", True,
                     all(row.matched_risk_pct > row.cap_pct for row in rows), report)
     expanded_run_leads = sum(row.expanded.per_run_pct > row.matched.per_run_pct for row in rows)
-    position = audit.sentence("Matched-count patience saved a greater share of total steps", evidence(expanded_run_leads),
+    position = audit.sentence("Matched-count patience saves a greater share of total steps", evidence(expanded_run_leads),
                               evidence(len(rows)))
     audit.assertion(position, "Matched-count PD1 total-step savings lead at all caps", True, matched_total_leads, report)
     for phrase in (
-        "At the {n} displayed PD1 caps, matched-count patience saved more total optimizer steps",
+        "At all {n} displayed PD1 caps, matched-count patience saved more total optimizer steps",
         "Matched-count patience also exceeded the displayed capped-regret caps and saved more total "
         "optimizer steps at all {n} displayed caps",
     ):
@@ -959,6 +983,8 @@ def check_pd1_step_savings(audit: Audit) -> None:
                         matched_total_leads, report)
     audit.assertion(audit.sentence("Expanded-grid patience had lower release-wide risk at those caps"),
                     "Expanded-grid has lower release-wide risk at the displayed PD1 caps", True, lower_risk, report)
+    audit.assertion(audit.sentence("Expanded-grid patience had lower release-wide risk."),
+                    "Expanded-grid has lower release-wide risk in the abstract", True, lower_risk, report)
 
 
 def check_replay_table(audit: Audit, label: str, rows: list[tuple[str, tuple[float, ...]]],
@@ -1009,7 +1035,7 @@ def check_round16_replays(audit: Audit) -> None:
     def cluster(value: float) -> Evidence:
         return Evidence(value, cluster_source)
 
-    audit.sentence("For the same source-selected LCBench policies", resource(resource_report.timed_curves))
+    audit.sentence("All {n} LCBench curves have usable epoch timings", resource(resource_report.timed_curves))
     top = max((row for row in resource_report.timing if row.risk == CAPPED), key=lambda row: row.cap)
     audit.sentence(r"At the full-source {n}\% capped-regret cap, expanded-grid and matched-count",
                    *(resource(value) for value in (top.cap, top.expanded_time, top.matched_time,
@@ -1020,7 +1046,7 @@ def check_round16_replays(audit: Audit) -> None:
     audit.assertion(position, "PD1 total-step ranking varies with the realized ceiling", True,
                     {matched > expanded for _, matched, expanded in resource_report.common_risk} == {True, False},
                     resource_source)
-    audit.sentence("With the same original curve weights", cluster(cluster_report.workloads),
+    audit.sentence("We keep the original curve weights and group PD1's", cluster(cluster_report.workloads),
                    cluster(cluster_report.datasets))
     crossing = [row for row in cluster_report.rows if row.risk == PREMATURE
                 and row.workload_interval[0] > 0 and row.dataset_interval[0] < 0 < row.dataset_interval[1]]
@@ -1028,7 +1054,16 @@ def check_round16_replays(audit: Audit) -> None:
                    Evidence(0, "null difference in savings"))
     audit.sentence("Grouping PD1 workloads by dataset", Evidence(0, "null difference in savings"),
                    *(cluster(row.cap) for row in crossing))
-    caption = re.search(r"^\\caption\{(Full-source LOBO PD1 total optimizer-step savings.*?)\}$", audit.text, re.M)
+    cluster_code = "experiments/jmlr/fixedcap_pd1_dataset_bootstrap.py"
+    percentile_bounds = re.search(r"np\.percentile\(.+?, \[([\d.]+), ([\d.]+)\]\)",
+                                  (ROOT / cluster_code).read_text(encoding="utf-8"))
+    audit.sentence(
+        "The last two columns give pointwise",
+        Evidence(2, "workload and dataset interval columns"),
+        Evidence(float(percentile_bounds[2]) - float(percentile_bounds[1]) if percentile_bounds else None,
+                 cluster_code),
+    )
+    caption = re.search(r"^\\caption\{(Full-source leave-one-benchmark-out PD1 \(Neural Net Tuning Dataset\) total optimizer-step savings.*?)\}$", audit.text, re.M)
     if caption:
         audit.numbers(caption.start(1), caption[1], [resource(resource_report.pd1_points)], "PD1 sweep size")
     else:
@@ -1058,11 +1093,11 @@ def check_round18_pd1(audit: Audit) -> None:
         and expanded[key].mean_drop_pp > point.mean_drop_pp
         for key, point in matched.items()
     )
-    audit.sentence("On the {n} PD1 runs with complete test-accuracy trajectories", evidence(replay.covered_runs))
     for phrase, numbers in (
-        ("Expanded-grid patience had higher realized validation risk and larger", (evidence(len(matched)),)),
-        ("Expanded-grid risk was lower release-wide and higher on test-covered runs, where accuracy fell more", ()),
-        ("On PD1 runs with complete test accuracy, expanded-grid patience had higher risk", ()),
+        ("On the {n} PD1 runs with complete test-accuracy trajectories",
+         (evidence(replay.covered_runs), evidence(len(matched)))),
+        ("On runs with complete test-accuracy trajectories, it had higher risk and larger accuracy drops", ()),
+        ("On PD1 runs with complete test-accuracy trajectories, expanded-grid patience had higher risk", ()),
     ):
         position = audit.sentence(phrase, *numbers)
         audit.assertion(position, "PD1 risk ordering reverses and expanded-grid test accuracy falls more",
@@ -1071,15 +1106,15 @@ def check_round18_pd1(audit: Audit) -> None:
     left, right = expanded[CAPPED, cap], matched[CAPPED, cap]
     audit.sentence(r"At the {n}\% capped-regret source cap on this subset", evidence(cap),
                    evidence(left.covered_risk_pct), evidence(right.covered_risk_pct))
-    audit.sentence("Mean test accuracy fell by", evidence(left.mean_drop_pp), evidence(right.mean_drop_pp))
+    audit.sentence("Mean test accuracy falls by", evidence(left.mean_drop_pp), evidence(right.mean_drop_pp))
 
     matched_best, expanded_best = (replay.best[grid] for grid in ("matched", "expanded"))
     low, high = sorted(matched_best)
-    audit.sentence("Replaying every candidate on PD1", evidence(matched_best[low].total_saved_pct),
+    audit.sentence("In the replay of every candidate on PD1", evidence(matched_best[low].total_saved_pct),
                    evidence(expanded_best[low].total_saved_pct), evidence(low))
     best = matched_best[high]
     count, delta = best.setting if best.setting is not None else (None, None)
-    position = audit.sentence(r"At {n}\%, both reached", evidence(high), evidence(best.total_saved_pct),
+    position = audit.sentence(r"At {n}\%, both reach", evidence(high), evidence(best.total_saved_pct),
                               Evidence(count, source), Evidence(delta * 100 if delta is not None else None, source))
     audit.assertion(position, "PD1 full candidates tie at the upper ceiling with the same setting", True,
                     best == expanded_best[high], source)
@@ -1119,7 +1154,7 @@ def check_source_workload_bootstrap(audit: Audit) -> None:
         audit.record(0, "UNMATCHED", f"Source workload bootstrap: {exc}")
         return
     audit.assertion(0, "Source resampling report matches both replayed source mixtures", True, report_current, report)
-    audit.sentence("In {n} paired source-workload resamples per source mixture", Evidence(N_DRAWS, report))
+    audit.sentence("For each source mixture, we drew", Evidence(N_DRAWS, report))
     excluded = [row for row in rows if row.mixture == "Excluding NAS-Bench-201"]
     capped = [row for row in excluded if row.risk == CAPPED]
     audit.sentence("With NAS-Bench-201 excluded, expanded-grid patience exceeded the",
@@ -1235,7 +1270,7 @@ def check_fixed_cap_testacc(audit: Audit) -> None:
 
     exclusion_rows = [(risk, cap) for file, panel, risk, cap in stats
                       if file == PAIRED_NONB_EXPANDED and panel == "lcbench"]
-    audit.sentence("Removing NAS-Bench-201 from calibration narrowed")
+    audit.sentence("Excluding the neural architecture search benchmark NAS-Bench-201 from calibration narrowed")
 
     def worst(files: tuple[str, ...]) -> Evidence:
         return max((drop(file, risk, cap) for file, panel, risk, cap in stats if file in files and panel == "lcbench"),
@@ -1276,15 +1311,15 @@ def check_fixed_cap_testacc(audit: Audit) -> None:
                     RISK_CONFIG)
 
     table = re.search(r"\\begin\{table\}\[htbp\]\s*\\centering\\footnotesize\s*"
-                      r"\\caption\{(Held-out LCBench test accuracy[^{}]+)\}\s*"
+                      r"\\caption\{(Held-out Learning Curve Benchmark \(LCBench\) test accuracy[^{}]+)\}\s*"
                       r"\\label\{tab:fixedcap-testacc\}(.+?)\\end\{table\}", audit.text, re.S)
     if table is None:
         audit.record(0, "UNMATCHED", "Missing fixed-cap test-accuracy table")
         return
     audit.numbers(table.start(1), table[1], [percentile, threshold], "Fixed-cap test-accuracy caption")
-    header = re.search(r"^Risk & Cap .*P\d+ drop.*$", table[2], re.M)
+    header = re.search(r"^Risk & Source cap .*P\d+ drop.*$", table[2], re.M)
     if header:
-        audit.numbers(table.start(2) + header.start(), header[0], [percentile], "Test-accuracy headings")
+        audit.numbers(table.start(2) + header.start(), header[0], [percentile, threshold], "Test-accuracy headings")
     else:
         audit.record(table.start(), "UNMATCHED", "Missing test-accuracy headings")
     sections = (
@@ -1334,7 +1369,7 @@ def check_paired_abs(audit: Audit) -> None:
     lc = rows.get("lobo/lcbench", [])
     deltas = [r[2] for r in lc]
     src = f"{PAIRED_ABS_REPORT} LOBO LCBench rows"
-    position = audit.sentence("Against absolute-count patience on the same paired", Evidence(min(deltas), src),
+    position = audit.sentence("On the same paired workload draws, expanded-grid patience saves", Evidence(min(deltas), src),
                               Evidence(max(deltas), src), Evidence(len(lc), src), Evidence(0, src))
     audit.assertion(position, "Every LCBench absolute-count interval is above zero", True,
                     len(lc) == 6 and all(r[3] > 0 for r in lc), src)
@@ -1379,7 +1414,7 @@ def check_paired_nb_exclusion(audit: Audit, full_source: dict[str, list[PairedCa
                                 and sum(len(group["val_regret_pct"]) for group in after_workloads.values())
                                 == target_count.value, f"{before.source}, {after.source}, {target_count.source}")
 
-    position = audit.sentence("The expanded grid still selects budget-fraction settings", Evidence(0, "null savings difference"))
+    position = audit.sentence("Calibration still selects budget-fraction settings from the expanded grid")
     fraction_grid = key(FRACTION, "config", "patience_grid")
     chosen_grid = key(PAIRED_NONB_EXPANDED, "config", "patience_grid")
     folds = key(PAIRED_NONB_EXPANDED, "panels", LC, "folds")
@@ -1393,7 +1428,8 @@ def check_paired_nb_exclusion(audit: Audit, full_source: dict[str, list[PairedCa
                             bool(selected) and set(folds.value or {}) == {"lcbench"}
                             and all(0 <= i < len(chosen_grid.value) and chosen_grid.value[i] in fraction_grid.value
                                     for i in selected), f"{choices.source}, {chosen_grid.source}, {fraction_grid.source}")
-    audit.assertion(position, "Every source-exclusion interval is above zero", True,
+    interval_position = audit.sentence("All paired savings intervals remain above", Evidence(0, "null savings difference"))
+    audit.assertion(interval_position, "Every source-exclusion interval is above zero", True,
                     bool(sensitivity) and all(row.lower.value > 0 and row.difference.value > 0
                                               for rows in sensitivity.values() for row in rows), sources)
     position = audit.sentence("The savings advantage is smaller at each capped-regret cap after the exclusion")
@@ -1494,8 +1530,10 @@ def check_matched_count(audit: Audit, fraction_grid: Evidence) -> None:
         for panel in PANELS.values() for risk in RISKS
     }
     example = audit.sentence("On LOBO LCBench, matched-count patience yields",
-                             *(areas[LC, risk][index] for index in (0, 1, 3) for risk in RISKS))
-    recovery = audit.sentence("It recovers less than half the fraction-only gain")
+                             *(areas[LC, risk][0] for risk in RISKS))
+    audit.sentence("The corresponding areas are",
+                   *(areas[LC, risk][index] for index in (1, 3) for risk in RISKS))
+    recovery = audit.sentence("Matched-count patience recovers less than half the fraction-only gain")
     nb201 = audit.sentence("On LOBO NAS-Bench-201, all patience grids tie")
     lowo = audit.sentence("It slightly exceeds expanded-grid patience")
 
@@ -1536,7 +1574,10 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
 
     write("In an exploratory replay of", derive(sum(w["curves"] for w in workloads), cohorts, operation="sum workload curves"),
           derive(len(workloads), cohorts, operation="count workloads"))
-    write("Capped regret averages validation regret capped at", *definitions)
+    write("Capped regret averages validation regret capped at", definitions[0])
+    write("The premature-stop rate measures the share of curves with regret above", definitions[1])
+    write("Capped regret uses a per-curve cap of", definitions[0])
+    write("The premature-stop rate is the percentage of curves with validation regret above", definitions[1])
     write("The per-curve clipping limit is", definitions[0])
     percentile_source = ROOT / "experiments/jmlr/phase2_public.py"
     percentiles = re.search(r"np\.percentile\(finite, \[([\d.]+), ([\d.]+)\]\)",
@@ -1551,7 +1592,7 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
                       "comparison caption")
     extra_features = key(EXTRA, "config", "features")
     extra_count = derive(len(extra_features.value), extra_features, operation="len")
-    write("On secondary mean regret, the", extra_count, difference(EXTRA, LC, MEAN),
+    write("For mean validation regret, the", extra_count, difference(EXTRA, LC, MEAN),
           policy(EXTRA, LC, MEAN, PAT, "area"))
     write("On PD1, the {n}-feature KAN has", extra_count)
     cluster_counts = [derive(len(cohorts.value[cohort]), key(COHORT, "benchmarks", cohort), operation="count workloads")
@@ -1579,9 +1620,10 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     write("At every corresponding cap, the fallback", derive(max(max(s.value) for s in savings), *savings, operation="max"))
     kan_tolerance = key(RISK_CONFIG, "config", "tau")
     kan_tolerance_pct = derive(100 * kan_tolerance.value, kan_tolerance, operation="fraction to percent")
-    write("On held-out LCBench, frontier areas for capped regret",
-          *(policy(EXPANDED, LC, r, m, "area") for m in (PAT, KAN) for r in RISKS),
-          feature_count, kan_tolerance_pct)
+    write("On held-out LCBench, expanded-grid patience has frontier areas of",
+          *(policy(EXPANDED, LC, r, PAT, "area") for r in RISKS))
+    write("The four-feature hindsight KAN", feature_count, kan_tolerance_pct,
+          *(policy(EXPANDED, LC, r, KAN, "area") for r in RISKS))
     totals = [Evidence(m[j], f"{OPERATING}:{i}#exceeds_count[{j - 1}]")
               for i, line in enumerate(operating, 1)
               if line.startswith((f"- {PAT} ", f"- {KAN} "))
@@ -1636,7 +1678,7 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
 
     write("We replay {n} exploratory control grids", Evidence(len((WIDE, FRACTION)), f"count({WIDE}, {FRACTION})"), folds(WIDE))
     epochs = [counts[0], epoch_max.value, *(k for k in counts if k > epoch_max.value)]
-    write("The wide absolute-count grid extends counts", *(derive(k, grid, operation="ordered distinct counts") for k in epochs))
+    write("The wide absolute-count grid adds to counts", *(derive(k, grid, operation="ordered distinct counts") for k in epochs))
     fractions = key(FRACTION, "config", "patience_grid")
     check_matched_count(audit, fractions)
     write("The fraction-only grid uses", derive(len({k for k, _ in fractions.value}), fractions, operation="count distinct fractions"))
@@ -1653,7 +1695,7 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     overlap = derive(len(archive(FRACTION)["panels"].keys() & archive(EXPANDED)["panels"].keys()),
                      key(FRACTION, "panels"), key(EXPANDED, "panels"), operation="count overlapping panels")
     write("The fraction-only grid reaches", *(policy(FRACTION, LC, r, PAT, "area") for r in RISKS))
-    position = write("Fraction-only and expanded-grid patience had the same displayed areas on both primary risks in",
+    position = write("Fraction-only and expanded-grid patience have the same displayed areas on both primary risks in",
                      matching_areas, overlap)
     audit.assertion(position, "equal areas before and after rounding", True, exact_matches == displayed_matches,
                     f"{FRACTION}, {EXPANDED}: {exact_matches} exact and {displayed_matches} displayed matches")
@@ -1703,8 +1745,8 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
                     sum(delta < 0 for delta in observed) > len(observed) / 2 if observed else None,
                     f"{EXPANDED}, {EXTRA}")
     lcpfn = "LC-PFN (probability of improvement)"
-    lcpfn_gains = [(LC, CAPPED), (LC, PREMATURE), ("lobo/nb201", CAPPED)]
-    write("In the same comparison it gains", *(difference(LCPFN, pn, r, lcpfn) for pn, r in lcpfn_gains))
+    write("On LOBO LCBench, LC-PFN gains", *(difference(LCPFN, LC, r, lcpfn) for r in RISKS))
+    write("On LOBO NAS-Bench-201, it gains", difference(LCPFN, "lobo/nb201", CAPPED, lcpfn))
     write("On LOBO LCBench, the adapted LC-PFN frontier areas",
           *(difference(LCPFN_REL, LC, risk, lcpfn) for risk in RISKS))
     write(r"It gains \(", difference(LCPFN_REL, LC, MEAN, lcpfn), policy(LCPFN_REL, LC, MEAN, PAT, "area"))
@@ -1712,13 +1754,13 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     fractions = key(BUDGETSTOP, "config", "fractions")
     write("It stops at evaluation", *(derive(q, fractions, operation="stop fraction") for q in fractions.value))
     nb_deltas = [difference(BUDGETSTOP, "lobo/nb201", risk, fx) for risk in RISKS]
-    audit.assertion(write("On LOBO NAS-Bench-201, fixed-fraction stopping"),
+    audit.assertion(write("On LOBO NAS-Bench-201, fixed-deadline stopping"),
                     "Fixed-fraction capped-regret deficit and premature-stop tie", True,
                     nb_deltas[0].value < 0 and nb_deltas[1].value == 0, BUDGETSTOP)
-    write("On LOBO LCBench its frontier areas for capped regret and the premature-stop rate are",
+    write("On LOBO LCBench, its frontier areas for capped regret and the premature-stop rate are",
           *(policy(BUDGETSTOP, LC, r, m, "area") for m in (fx, PAT) for r in RISKS))
     gc = "Patience at gate checks"
-    write("On LOBO LCBench this timing change alone raises", difference(CADENCE, LC, PREMATURE, gc),
+    write("On LOBO LCBench, relative to expanded-grid patience, this timing change raises", difference(CADENCE, LC, PREMATURE, gc),
           derive(-difference(CADENCE, LC, CAPPED, gc).value, difference(CADENCE, LC, CAPPED, gc), operation="negate"))
     write("The calibrated KAN veto policy gained", difference(DELAY, LC, PREMATURE, KAN_VETO))
     others = [difference(CADENCE, pn, r, gc) for pn in archive(CADENCE)["panels"] if pn != LC for r in RISKS]
@@ -1732,13 +1774,14 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
         return [float(r[4]) for r in grid_rows if r[3] == label]
     frac = grid_saved("Patience x min_delta (fraction-only)") + grid_saved("Patience x min_delta (expanded)")
     caps_ok = all(r[6] == "No" for r in grid_rows if r[3] in ("Patience x min_delta (fraction-only)", "Patience x min_delta (expanded)"))
-    audit.assertion(audit.sentence("At each of the six reported source caps"), "fraction grids below cap at LOBO LCBench caps", True, caps_ok, grid_md)
+    target_savings = "On held-out LCBench, fraction-only and expanded-grid patience save"
+    audit.assertion(audit.sentence(target_savings), "fraction grids below cap at LOBO LCBench caps", True, caps_ok, grid_md)
     src = Evidence(None, grid_md)
     cap_count = derive(len(grid_saved("Fixed-fraction stop")), src, operation="count caps")
     min_saved = derive(min(frac), src, operation="min saved")
     max_saved = derive(max(frac), src, operation="max saved")
-    write("At each of the six reported source caps", cap_count, min_saved, max_saved)
-    write("On the held-out Learning Curve Benchmark (LCBench)", min_saved, max_saved, cap_count)
+    write(target_savings, min_saved, max_saved, cap_count)
+    write("With the full source mixture, fraction-only and expanded-grid patience saved", min_saved, max_saved, cap_count)
     position = write("Fraction-only patience saves more than matched-count patience and ties expanded-grid patience")
     from experiments.jmlr.operating_points import CAP_FRACTIONS
 
@@ -1779,28 +1822,28 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
           *(derive(100 * k, candidates, operation="UP strip percent") for k in strips if k < 1))
     strip_rule = key(PRECHELT, "config", "prechelt", "strip_length")
     minimum = re.search(r"max\((\d+), round\(", strip_rule.value or "")
-    write("For fractional lengths, UP rounds",
+    write("The minimum strip length is",
           derive(minimum[1] if minimum else None, strip_rule, operation="fractional strip minimum"))
 
     delays = key(DELAY, "config", "delay_control", "budget_fractions")
     write("When patience proposes a stop, the control waits", *(key(DELAY, "config", "delay_control", "budget_fractions", i)
                                                                for i in range(len(delays.value))))
     fixed_deltas = [difference(DELAY, p, r, FIXED) for p in PANELS.values() for r in RISKS]
-    write("For capped regret and the premature-stop rate, fixed delay stays within",
+    write("For capped regret and the premature-stop rate, the frontier area for fixed delay differs",
           derive(max(abs(d.value) for d in fixed_deltas), *fixed_deltas, operation="max absolute difference"))
     write("On LOBO LCBench, fixed delay gains", difference(DELAY, LC, MEAN, FIXED), difference(DELAY, LC, MEAN, KAN_VETO))
     veto_zero = difference(DELAY, LC, MEAN, RIDGE_VETO)
     audit.assertion(write("and both vetoes gain"), "both vetoes gain zero on mean regret", True,
                     veto_zero.value == difference(DELAY, LC, MEAN, KAN_VETO).value == 0, veto_zero.source)
-    write("The ridge veto's capped-regret gain on that panel", difference(VETO, LC, CAPPED, RIDGE_VETO), folds(VETO),
+    write("The ridge veto's capped-regret gain in that panel", difference(VETO, LC, CAPPED, RIDGE_VETO), folds(VETO),
           difference(FIVE_FOLD, LC, CAPPED, RIDGE_VETO), folds(FIVE_FOLD))
-    write("On LOBO LCBench, for capped regret and the premature-stop rate, respectively, the KAN veto gains",
+    write("On LOBO LCBench, for capped regret and the premature-stop rate, respectively, the KAN veto differences are",
           *before_wmt, *(difference(DELAY, LC, r, RIDGE_VETO) for r in RISKS))
     write("On LOBO own v2, both vetoes", *(derive(-d.value, d, operation="size of reduction")
                                            for d in (own_veto[1], difference(DELAY, OWN, PREMATURE, RIDGE_VETO))))
 
     extra_veto_risks = ((LC, CAPPED), (LC, PREMATURE), (OWN, PREMATURE))
-    extra_veto_claim = "The {n}-feature KAN veto has frontier-area differences"
+    extra_veto_claim = "The {n}-feature KAN veto has LOBO LCBench frontier-area differences"
     write(extra_veto_claim, extra_count, *(difference(EXTRA, p, r, KAN_VETO) for p, r in extra_veto_risks[:2]))
     write("On LOBO own v2, the {n}-feature KAN veto changes", extra_count,
           difference(EXTRA, OWN, PREMATURE, KAN_VETO))
@@ -1835,7 +1878,9 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     wmt_panels = (PD, "lowo/pd1", POOL, LC)
     write("The capped-regret differences were", *(difference(NOWMT, p, CAPPED) for p in wmt_panels))
     write("The differences for the premature-stop rate were", *(difference(NOWMT, p, PREMATURE) for p in wmt_panels))
-    write("On LOBO LCBench, the KAN veto gains decreased from", *before_wmt, *after_wmt)
+    write("On LOBO LCBench, removing WMT reduces the KAN veto's frontier-area difference",
+          before_wmt[0], after_wmt[0])
+    write("For the premature-stop rate, the difference falls from", before_wmt[1], after_wmt[1])
 
 
 def check_frontier_and_cohort_tables(audit: Audit) -> None:
@@ -1848,7 +1893,10 @@ def check_frontier_and_cohort_tables(audit: Audit) -> None:
                "KAN veto, 4 features": (VETO, KAN_VETO), "Ridge veto, 4 features": (VETO, RIDGE_VETO)}
     cohort_names = {"own v2": "own_v2", "PD1": "pd1", "NAS-Bench-201": "nb201", "LCBench": "lcbench"}
     for table in re.finditer(r"\\begin\{table\}.*?\\end\{table\}", audit.text, re.S):
-        name = re.search(r"\\label\{tab:([^}]+)\}", table[0])[1]
+        label_match = re.search(r"\\label\{tab:([^}]+)\}", table[0])
+        if label_match is None:
+            continue
+        name = label_match[1]
         if name not in {*panels, "grid", "main", "envelopes", "data"}:
             continue
         for row in re.finditer(r"^([^&\n]+) & (.+?)\s*\\\\$", table[0], re.M):
@@ -1968,7 +2016,7 @@ def check_secondary_results(audit: Audit) -> None:
     write("On {n} held-out configurations", count, prototype(sum(r["epochs_run"] for r in runs), "epochs run"),
           prototype(sum(r["epochs_budget"] for r in runs), "planned epochs"))
     ci = t.interval(.95, len(rel) - 1, loc=mean(rel), scale=sem(rel))
-    write("Relative to matched full-budget", prototype(mean(rel), "mean relative change"), Evidence(95, "paired t interval"),
+    write("Relative to matched uncontrolled runs that used the full budget", prototype(mean(rel), "mean relative change"), Evidence(95, "paired t interval"),
           *(prototype(x, "paired t endpoint") for x in ci))
     zero = Evidence(0, "zero difference")
     write("Four of the {n} paired differences", prototype(diffs.count(0), "unchanged pairs"), count, zero)
@@ -1982,14 +2030,49 @@ def check_secondary_results(audit: Audit) -> None:
     seven = derive(len(more.value), more, operation="feature count")
     write("The seven-feature run has smaller", seven, four)
     write("We did not test the difference between the four-", four, seven)
-    write("On LOBO PD1 they move", *(difference(EXTRA, panel, r) for panel in (PD, "lowo/pd1") for r in RISKS))
+    write("The frontier-area differences are", *(difference(EXTRA, panel, r) for panel in (PD, "lowo/pd1") for r in RISKS))
     write("On LOBO LCBench the seven-feature KAN still trails", seven,
           *(derive(-v.value, v, operation="deficit") for v in [difference(EXTRA, LC, r) for r in RISKS]),
           seven, *(derive(-v.value, v, operation="deficit") for v in
                    [difference(EXTRA, LC, r, "Ridge (hindsight)") for r in RISKS]))
 
 
+def check_calibration_protocol(audit: Audit) -> None:
+    from experiments.jmlr.operating_points import CAP_FRACTIONS
+
+    source = "experiments/jmlr/phase2c.py"
+    replay = (ROOT / source).read_text(encoding="utf-8")
+    selection = audit.sentence("For each source cap, calibration selects a setting separately in each outer split "
+                               "and separately for each seed of the standalone Kolmogorov--Arnold network (KAN)")
+    fraction = Evidence(100 * CAP_FRACTIONS[0], "operating_points.py#CAP_FRACTIONS")
+    index, _ = operating_point(LC, CAPPED, fraction)
+    for panel in ("lowo/lcbench", POOL):
+        folds = key(EXPANDED, "panels", panel, "folds")
+        slots = {fold["choices"][PAT][CAPPED]["full"][0][index] for fold in folds.value.values()}
+        audit.assertion(selection, "Patience calibration can select different slots across outer splits",
+                        True, len(slots) > 1, folds.source)
+    seeds = key(PAIRED_EXPANDED, "config", "gate_seeds")
+    choices = key(PAIRED_EXPANDED, "panels", LC, "folds", "lcbench", "choices", KAN, CAPPED, "full")
+    slots = [row[index] for row in choices.value]
+    audit.assertion(selection, "Standalone KAN has separate source selections for all gate seeds",
+                    True, len(slots) == seeds.value and len(set(slots)) > 1, f"{choices.source} = {slots}")
+    pooling = audit.sentence("We pool the held-out outcomes and average across standalone KAN seeds")
+    audit.assertion(pooling, "Replay pools held-out split outcomes and averages standalone KAN outcomes",
+                    True, all(fragment in replay for fragment in (
+                        "policies[k][:, cols] = v", "scored(P.KAN_H, kan_scores, job.seeds)",
+                        'put(f"{name} | {risk} | {fb}", stack, denom)', "policies[name] += value / denom",
+                    )), source)
+    position = audit.sentence("The resulting target risk can exceed the source cap")
+    index, cap = operating_point(PD, PREMATURE, fraction, PAIRED_EXPANDED)
+    realized = policy(PAIRED_EXPANDED, PD, PREMATURE, PAT, "points", "risk", index)
+    audit.assertion(position, "Held-out PD1 risk can exceed the source cap", True,
+                    realized.value > cap.value if None not in (realized.value, cap.value) else None,
+                    f"{realized.source} = {realized.value}, {cap.source} = {cap.value}")
+
+
 def check_protocol_numbers(audit: Audit) -> None:
+    from experiments.jmlr.phase2_public import PD1_OUTPUT, read_public
+
     write = audit.sentence
 
     def implementation(path: str, fragment: str, *values: float) -> list[Evidence]:
@@ -2041,11 +2124,13 @@ def check_protocol_numbers(audit: Audit) -> None:
     write("The seven-feature variant adds", seven,
           derive(len(extra.value) - len(features.value) - 1, extra, features, operation="number of counters"),
           *(derive(float(re.search(r"improve_([\d.]+)pct", name)[1]), extra, operation=name) for name in extra.value[4:6]))
-    write("The variant also adds", derive(int(re.search(r"(\d+)pct", extra.value[-1])[1]), extra, operation="recent window"))
+    write(r"The variant computes the recent best-loss gain feature using a lag of "
+          r"\(\max(1,\operatorname{round}(0.1T))\) logged evaluations",
+          *implementation(public_code, "lag = max(1, int(round(0.1 * budget)))", 1, .1))
     write("The KAN veto uses the mean score", gate_seeds)
     point_grid = policy(EXPANDED, LC, CAPPED, PAT, "points", "saved")
-    write("For each risk and each of", derive(len(point_grid.value), point_grid, operation="number of source caps"))
-    write("We assign whole workloads round-robin", folds(EXPANDED))
+    write("For each risk, we use", derive(len(point_grid.value), point_grid, operation="number of source caps"))
+    write("We assign whole workloads to folds in round-robin order", folds(EXPANDED))
     write("For standalone KAN, we calibrate", gate_seeds)
     write(r"Here \(\mathcal C\) is", *implementation("experiments/jmlr/phase2c.py", "np.linspace(0, cap_max, 201)", 201))
     boot = key(EXPANDED, "config", "bootstrap")
@@ -2067,14 +2152,25 @@ def check_protocol_numbers(audit: Audit) -> None:
     lcb_groups = cohort.value["lcbench"].values()
     common_count, = {w["curves"] for w in lcb_groups}
     write("LCBench supplies", derive(common_count, cohort, operation="LCBench curves per workload"))
-    write("We sample with seed", key(COHORT, "conversion", "lcbench", "sampling_seed"), one, cfg("public_budget"))
+    write("We sample those curves with seed", key(COHORT, "conversion", "lcbench", "sampling_seed"), one, cfg("public_budget"))
     write("All {n} curves have complete test-accuracy trajectories", curves["lcbench"])
-    write(r"For NAS-Bench-201 \citep", curves["nb201"], key(COHORT, "conversion", "nb201", "sampling_seed"))
+    write("For NAS-Bench-201, we sample", curves["nb201"], key(COHORT, "conversion", "nb201", "sampling_seed"))
     write("At evaluation", one)
     pd1 = key(COHORT, "conversion", "pd1", "datasets")
-    write("All completed trials within each", derive(len(pd1.value), pd1, operation="PD1 workloads"))
-    write("We retain completed trials with", *implementation("experiments/jmlr/pd1_convert.py",
-          "MIN_POINTS, MIN_CONFIGS, MAX_CONFIGS = 10, 20, 100", 10, 100), key(COHORT, "conversion", "pd1", "sampling_seed"))
+    pd1_groups, _ = read_public(PD1_OUTPUT, "pd1")
+    pd1_source = PD1_OUTPUT.relative_to(ROOT).as_posix() + "/curves_*.jsonl#global_step"
+    schedule = write("Within each of the {n} retained workloads, all sampled trials share the same recorded checkpoint sequence",
+                     Evidence(len(pd1_groups), pd1_source))
+    audit.assertion(schedule, "Checkpoint sequences agree within each workload across all retained PD1 trials", True,
+                    pd1_groups.keys() == pd1.value.keys()
+                    and sum(map(len, pd1_groups.values())) == curves["pd1"].value
+                    and all(runs and all(run.get("global_step") for run in runs)
+                            and len({tuple(run["global_step"]) for run in runs}) == 1
+                            for runs in pd1_groups.values()), pd1_source)
+    pd1_limits = "MIN_POINTS, MIN_CONFIGS, MAX_CONFIGS = 10, 20, 100"
+    write("We retain completed trials with", *implementation("experiments/jmlr/pd1_convert.py", pd1_limits, 10), one)
+    write("We sample up to", *implementation("experiments/jmlr/pd1_convert.py", pd1_limits, 100),
+          key(COHORT, "conversion", "pd1", "sampling_seed"))
     coverage = [w["complete_test_accuracy_curves"] for w in pd1.value.values()]
     write("Eight workloads comprising", derive(sum(n > 0 for n in coverage), pd1, operation="covered workloads"),
           derive(sum(coverage), pd1, operation="covered curves"))
@@ -2098,8 +2194,8 @@ def check_protocol_numbers(audit: Audit) -> None:
     )
     audit.assertion(audit.sentence("The published rule checks"), "Published LC-PFN incumbent and prediction horizon",
                     True, published_rule in audit.text, "https://arxiv.org/html/2310.20447#S4.SS3")
-    adaptation = audit.sentence("Our adaptation checks improvement over the current run's best observed "
-                                "validation accuracy at the final evaluation")
+    adaptation = audit.sentence("Our adaptation checks whether validation accuracy at the final evaluation is "
+                                "likely to exceed the current run's best observed validation accuracy")
     scorer = (ROOT / lcpfn_scores).read_text(encoding="utf-8")
     audit.assertion(adaptation, "LC-PFN predicts at the final evaluation against the best observed validation accuracy",
                     True, all(fragment in scorer for fragment in (
@@ -2113,7 +2209,7 @@ def check_protocol_numbers(audit: Audit) -> None:
           *implementation(lcpfn_scores, "MAX_X, MAX_CTX = 4, 2, 100.0, 100", 100))
     provenance = re.search(
         r"The archived scores used \\texttt\{lcpfn\} version (\d+\.\d+\.\d+) with its default checkpoint,"
-        r" whose SHA-(\d+) digest is \\path\{([a-f0-9]+)\}\.", audit.text,
+        r" whose Secure Hash Algorithm digest \(SHA-(\d+)\) is \\path\{([a-f0-9]+)\}\.", audit.text,
     )
     # The archived score JSON has no metadata. Pin the identifiers recovered from the original venv
     # named by run_lcpfn.cmd so the paper audit can also run without that local installation.
@@ -2131,20 +2227,23 @@ def check_protocol_numbers(audit: Audit) -> None:
     write("Equal finite losses yield", zero)
     write("If a candidate has undefined regret", Evidence(3, f"{CAPPED}, {MEAN}, {PREMATURE}"))
     deltas = sorted({d for _, d in grid.value})
-    write("Both kinds of count pair", *(derive(100*d, grid, operation="min delta percent") for d in deltas))
+    write("Each absolute count and budget fraction is paired", *(derive(100*d, grid, operation="min delta percent") for d in deltas))
     fixed = cfg("thresholds")
-    write("Standalone thresholds include", key(RISK_CONFIG, "config", "thresholds", 0), cfg("thresholds", -1),
+    write("The standalone grid includes fixed thresholds", cfg("thresholds", 0), cfg("thresholds", -1),
           derive(fixed.value[1]-fixed.value[0], fixed, operation="threshold spacing"),
-          *(cfg(field, i) for field in ("fixed_grid_tail", "training_score_percentiles") for i in range(len(cfg(field).value))))
+          *(cfg("fixed_grid_tail", i) for i in range(len(cfg("fixed_grid_tail").value))))
+    write("It also includes thresholds at source-score percentiles",
+          *(cfg("training_score_percentiles", i) for i in range(len(cfg("training_score_percentiles").value))))
     veto = key(VETO, "config", "veto", "levels")
     write("The candidate set contains plain patience", *(derive(v, veto, operation="veto level") for v in veto.value))
     write("Source and target risk caps range", *(cfg("risk_cap_ranges", r, i) for r in (MEAN, PREMATURE, CAPPED) for i in (0, 1)))
     write("For signed test-accuracy drop, the range", *(cfg("risk_cap_ranges", TEST_DROP, i) for i in (0, 1)))
     write("The capped-regret metric can reach", clip)
-    write("For recent gain, we compare", *implementation(public_code, "max(1, int(round(0.1 * budget)))", 1, .1))
+    write("For the recent best-loss gain feature, we compare", *implementation(public_code, "max(1, int(round(0.1 * budget)))", 1, .1))
     write("A zero or non-finite reference gives", zero, zero)
     write("We multiply the relative gain", *implementation(public_code, "gain * 10, nan=0.0, posinf=1.0, neginf=0.0), 0, 1", 10, 0, 1))
-    write("We fit ridge with penalty", *implementation(public_code, "Ridge(alpha=1e-3)", 10, -3))
+    write("We fit two ridge regression models with penalty",
+          *implementation(public_code, "Ridge(alpha=1e-3)", 2, 10, -3), one, one)
     write("Each KAN fit randomly splits its source decision points",
           *implementation(public_code, "split = int(len(order) * 0.8)", 80, 20))
     phase2c = (ROOT / "experiments/jmlr/phase2c.py").read_text(encoding="utf-8")
@@ -2155,10 +2254,13 @@ def check_protocol_numbers(audit: Audit) -> None:
                     "experiments/jmlr/phase2c.py: fit_predict, ridge, ebm")
     write("Each fitting batch contains at most", cfg("kan_batch_max"))
     write("Replay uses the converted model and clips", zero, percent)
-    write("The KAN uses five seeds", gate_seeds, *implementation(public_code, "width=[len(COLS), 3, 1]", 3, 1),
+    write("We fit the KAN with five seeds", gate_seeds)
+    write("The network has layer widths", *implementation(public_code, "width=[len(COLS), 3, 1]", 3, 1),
           *implementation("kan_gate/gate.py", "grid: int = 5", 5))
     steps = cfg("kan_steps")
-    write("We use a {n}-step Adam fit", steps, *implementation(public_code, "lamb=0.01, lamb_entropy=2.0", .01, 2),
+    write("We fit the model for {n} steps with Adam", steps,
+          *implementation(public_code, "lamb=0.01, lamb_entropy=2.0", .01, 2))
+    write("After pruning, we refit for",
           *implementation(public_code, "steps=max(20, B.KAN_STEPS // 5), lamb=0.01", max(20, steps.value // 5), .01))
 
 
@@ -2170,13 +2272,15 @@ def check_repeated_numbers(audit: Audit) -> None:
     one = Evidence(1, "one selected object")
     write = audit.sentence
     for prefix in ("In historical four-feature", "Formula analysis covers", "The four-feature KAN column",
+                   "The dash-dot green line shows expanded-grid patience with a four-feature KAN veto",
                    "The stability analysis measures", "The veto rows use", "Under LOBO, the four-feature",
                    r"Table~\ref{tab:delay-control} reports"):
         write(prefix, four)
     for prefix in ("The seven-feature comparison adds", "We designed expanded-grid patience and the later controls, including"):
         write(prefix, seven)
-    for prefix in ("A count measured", "This focused retrospective", "The resulting operating points define",
-                   "A reported source cap selects", "This formula illustrates"):
+    write("The solid blue and dashed orange lines show", four, seven)
+    for prefix in ("A count measured", "The resulting operating points define",
+                   "This formula illustrates"):
         write(prefix, one)
     write("At each target threshold", zero)
     normalized = key("formula_stability_real.json", "by_label", "hindsight", "fits")
@@ -2187,9 +2291,9 @@ def check_repeated_numbers(audit: Audit) -> None:
     caption = re.search(r"^\\caption\{(Partial dependence .*)\}$", audit.text, re.M)
     if caption and bands:
         audit.numbers(caption.start(1), caption[1],
-                      [four, Evidence(5, "formula_stability_real.json#/percentiles_5_95"), zero, zero,
-                       Evidence(100, "clipped stop-score scale"), *(Evidence(int(v), ci) for v in bands.groups()),
-                       count, one], "partial dependence caption")
+                      [four, four, zero, one, Evidence(5, "formula_stability_real.json#/percentiles_5_95"), zero, zero,
+                       Evidence(100, "clipped stop-score scale"), count,
+                       *(Evidence(int(v), ci) for v in bands.groups()), one], "partial dependence caption")
     else:
         audit.record(0, "UNMATCHED", "Missing partial-dependence caption or percentile bands")
 
@@ -2210,11 +2314,11 @@ def check_repeated_numbers(audit: Audit) -> None:
         audit.numbers(m.start(), m[0], [difference(DELAY, OWN, MEAN, KAN_VETO),
                       difference(DELAY, OWN, PREMATURE, KAN_VETO), derive(len(groups.value), groups, operation="workloads")],
                       "own v2 veto")
-    for m in re.finditer(r"^(?:Panel & Absolute-count patience|Split & Target & Four-feature KAN"
+    for m in re.finditer(r"^(?:Panel & Absolute-count patience|Panel & Fixed delay & Four-feature KAN veto|Split & Target & Four-feature KAN"
                          r"|Panel & \\shortstack\{Expanded-grid|Panel & \\shortstack\{Source cap).+$",
                          audit.text, re.M):
         fields = ([four, seven, four] if "Panel & \\shortstack{Expanded-grid" in m[0] else
-                  [four, seven] if "Split &" in m[0] else [four, Evidence(100 * key(RISK_CONFIG, "config", "tau").value,
+                  [four, seven, four] if "Split &" in m[0] else [four, Evidence(100 * key(RISK_CONFIG, "config", "tau").value,
                   f"{RISK_CONFIG}#/config/tau as percent")] if "Source cap" in m[0] else [four])
         audit.numbers(m.start(), m[0], fields, "comparison headings")
     for m in re.finditer(r"^(?:KAN|Ridge)(?: veto)?, (\d+) features &", audit.text, re.M):
@@ -2245,7 +2349,7 @@ def check_lcbench_dataset(audit: Audit, bibliography: str) -> None:
                     citation in audit.text, source)
     audit.sentence(
         r"The LCBench curves are derived from Zimmer's \texttt{data\_2k.zip} release (figshare, {n}, "
-        rf"DOI \url{{{url}}}), distributed under CC BY",
+        rf"digital object identifier (DOI) \url{{{url}}}), distributed under the Creative Commons Attribution",
         Evidence(year, source), Evidence(4.0, f"{source} CC BY license"),
     )
 
@@ -2309,6 +2413,7 @@ def main() -> int:
     audit.assertion(0, "GRADSTOP proceedings editors", True, f"editor    = {{{editors}}}" in gradstop[1]
                     if gradstop else None, "https://www.iospress.com/catalog/books/ecai-2025")
     check_prose(audit, operating)
+    check_calibration_protocol(audit)
     check_protocol_numbers(audit)
     check_secondary_results(audit)
     check_repeated_numbers(audit)
@@ -2320,6 +2425,10 @@ def main() -> int:
         audit.assertion(0, f"Audited section {heading}", True, audit.text.count(heading) == 1, "manuscript sections")
     abstract = re.search(r"\\begin\{abstract\}(.*?)\\end\{abstract\}", audit.text, re.S)
     abstract_words = len(abstract[1].split()) if abstract else None
+    opening = ("A patience count measured in logged evaluations covers a different share of training when "
+               "runs differ in length, so settings tuned on a single benchmark may not transfer.")
+    audit.assertion(abstract.start() if abstract else 0, "Abstract retains its opening sentence", True,
+                    " ".join(abstract[1].split()).startswith(opening) if abstract else None, "round 20 opening sentence")
     audit.assertion(abstract.start() if abstract else 0, f"Abstract word limit ({abstract_words}/250)", True,
                     abstract_words <= 250 if abstract_words is not None else None, "whitespace-delimited words")
     body = audit.text.index(r"\begin{document}") + len(r"\begin{document}")
