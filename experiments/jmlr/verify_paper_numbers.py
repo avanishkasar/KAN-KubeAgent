@@ -788,8 +788,8 @@ def check_paired_fixed_caps(audit: Audit, grid_report: list[str]) -> None:
     position = audit.sentence(r"All {n} pointwise paired", Evidence(len(lcb), sources), level, null)
     audit.assertion(position, "Every LOBO LCBench interval is above zero", True,
                     all(row.lower.value > 0 for row in lcb), sources)
-    position = audit.sentence("The LOBO PD1 intervals for the savings difference between expanded-grid and matched-count patience include", null,
-                              Evidence(sum(row.lower.value <= 0 <= row.upper.value for row in pd1_capped), sources))
+    position = audit.sentence("At the {n} displayed capped-regret caps, pointwise intervals",
+                              Evidence(len(pd1_capped), sources), null)
     audit.assertion(position, "Every LOBO PD1 capped-regret interval includes zero", True,
                     all(row.lower.value <= 0 <= row.upper.value for row in pd1_capped), sources)
     pd1 = [row for (panel, _risk), rows in points.items() if panel == PD for row in rows]
@@ -877,6 +877,9 @@ def check_common_realized_risk(audit: Audit) -> None:
                     tight.matched_saved_pct > tight.expanded_saved_pct
                     and middle.matched_saved_pct == middle.expanded_saved_pct
                     and loose.matched_saved_pct < loose.expanded_saved_pct, report)
+    audit.assertion(audit.sentence("Retrospective selection among source-calibrated policies favored matched-count"),
+                    "Matched-count saves more at LCBench's tightest common realized-risk ceiling", True,
+                    tight.matched_saved_pct > tight.expanded_saved_pct, report)
     audit.sentence("Among the full-source-calibrated policies, the best retrospective savings",
                    *(Evidence(value, report) for value in tight))
 
@@ -1029,6 +1032,16 @@ def check_round22_pd1(audit: Audit) -> None:
                         len(matched_leads) + len(expanded_leads) == len(premature)
                         and all(row.expanded_risk_pct > row.matched_risk_pct for row in expanded_leads), source)
 
+    position = audit.sentence("Across the {n} caps for each risk, the held-out risks of source-selected matched-count",
+                              evidence(len(capped)),
+                              evidence(sum(row.matched_risk_pct > row.cap_pct for row in capped)),
+                              evidence(sum(row.matched_risk_pct > row.cap_pct for row in premature)))
+    audit.assertion(position, "Both PD1 risk measures have the same number of source caps", True,
+                    len(capped) == len(premature), source)
+    audit.sentence("Source-selected expanded-grid policies exceeded",
+                   evidence(sum(row.expanded_risk_pct > row.cap_pct for row in capped)),
+                   evidence(sum(row.expanded_risk_pct > row.cap_pct for row in premature)))
+
     misses = [row for row in replay.covered if row.risk == CAPPED and row.expanded_risk_pct > row.cap_pct]
     position = audit.sentence("On these {n} runs, expanded-grid patience exceeds", evidence(replay.covered_runs),
                               *(evidence(row.cap_pct) for row in misses),
@@ -1156,9 +1169,11 @@ def check_round18_pd1(audit: Audit) -> None:
         and expanded[key].mean_drop_pp > point.mean_drop_pp
         for key, point in matched.items()
     )
+    audit.sentence("We apply the same source-selected policies to the {n} runs from",
+                   evidence(replay.covered_runs), evidence(replay.covered_workloads))
     for phrase, numbers in (
-        ("On the {n} PD1 runs with complete test-accuracy trajectories",
-         (evidence(replay.covered_runs), evidence(len(matched)))),
+        ("On these workloads, expanded-grid patience has higher realized validation risk",
+         (evidence(len(matched)),)),
         ("On test-covered PD1 runs, expanded-grid had higher risk and larger accuracy drops", ()),
         ("On PD1 runs with complete test-accuracy trajectories, expanded-grid patience had higher risk", ()),
     ):
@@ -2142,6 +2157,7 @@ def check_calibration_protocol(audit: Audit) -> None:
 
 
 def check_protocol_numbers(audit: Audit) -> None:
+    from experiments.jmlr.phase1_replay import THRESHOLDS
     from experiments.jmlr.phase2_public import PD1_OUTPUT, read_public
 
     write = audit.sentence
@@ -2257,7 +2273,6 @@ def check_protocol_numbers(audit: Audit) -> None:
     write("If the stop condition fails", *implementation(rule, '"adjust_lr": 50.0', 50),
           *implementation(rule, "plateau > 0.55 and lr_benefit > 0.4", .55, .4), *implementation(rule, '"continue": 10.0', 10))
     write("Its stopping score is", *implementation("experiments/jmlr/lcpfn_scores.py", "100 * (1 - p)", 100, 1))
-    write("The source-calibrated grid includes score", cfg("thresholds", -1))
     write(r"\citet[Section~4.3 and Appendix~A]{adriaensen2023} use a confidence level",
           Evidence(.95, "https://arxiv.org/html/2310.20447#S4.SS3"))
     lcpfn_scores = "experiments/jmlr/lcpfn_scores.py"
@@ -2270,6 +2285,18 @@ def check_protocol_numbers(audit: Audit) -> None:
     adaptation = audit.sentence("Our adaptation checks whether validation accuracy at the final evaluation is "
                                 "likely to exceed the current run's best observed validation accuracy")
     scorer = (ROOT / lcpfn_scores).read_text(encoding="utf-8")
+    cadence = re.search(r"^FIRST, EVERY, MAX_X, MAX_CTX = (\d+), (\d+),", scorer, re.MULTILINE)
+    position = write("The replay checks after evaluation",
+                     *(Evidence(cadence[i] if cadence else None, lcpfn_scores) for i in (1, 2)))
+    audit.assertion(position, "LC-PFN checks use the scorer cadence and exclude the terminal evaluation", True,
+                    "for j, seen in enumerate(range(FIRST, T, EVERY)):" in scorer, lcpfn_scores)
+    candidate = Evidence(THRESHOLDS[-1], "experiments/jmlr/phase1_replay.py#THRESHOLDS")
+    probability = derive((100 - candidate.value) / 100, candidate,
+                         operation="invert the LC-PFN score 100 * (1 - p)")
+    position = write("The candidate threshold of", candidate, probability)
+    audit.assertion(position, "LC-PFN stops at or above the candidate score", True,
+                    "hit = clipped[None] >= levels[:, None, None]" in (ROOT / public_code).read_text(encoding="utf-8"),
+                    public_code)
     accuracy_clip = re.search(r"acc = np\.clip\(acc, (\d+), (\d+)\)", scorer)
     position = write("Our replay feeds the validation-accuracy prefix clipped to",
                      *(Evidence(accuracy_clip[i] if accuracy_clip else None, lcpfn_scores) for i in (1, 2)))
