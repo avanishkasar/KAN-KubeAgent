@@ -13,7 +13,7 @@
 
 \section{Symbolic score and rule-label comparison}
 \label{app:symbolic}
-A symbolic fit expresses the score as a composition of edge functions. As an illustration, take the four-feature hindsight formula archived for held-out LCBench, fitted with seed 1 and budget-scaled time since improvement. Its raw score is
+A symbolic fit expresses the score as a composition of edge functions. As an illustration, take the four-feature hindsight formula archived for held-out LCBench, fitted with seed 1 and budget-scaled time since improvement. Here \(P\) measures the loss plateau, \(O\) measures oscillation, \(B\) is the fraction of recorded training budget remaining, and \(D\) counts logged evaluations since the current best validation loss was first reached, divided by the evaluation budget. The raw score is
 \begin{align}
  f(P,O,B,D)={}&34.7861608281232 +54.918512998428P
                  -7.11585794031212O \notag\\

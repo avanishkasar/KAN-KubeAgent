@@ -675,7 +675,7 @@ def check_lcbench_table(audit: Audit) -> None:
     else:
         audit.record(table.start(), "UNMATCHED", "Missing LCBench denominator")
     check_lcbench_release_caps(
-        audit, "Release-average risk stayed below all {n} caps for fraction-only, expanded-grid, and matched-count patience",
+        audit, "Release-average risk stayed within all {n} caps for each policy",
         (PAIRED_EXPANDED, PAIRED_MATCHED, FRACTION),
     )
     audit.assertion(table.start(), "LCBench table has all reported caps and mixtures", True,
@@ -873,7 +873,7 @@ def check_common_realized_risk(audit: Audit) -> None:
                     tight.matched_saved_pct > tight.expanded_saved_pct
                     and middle.matched_saved_pct == middle.expanded_saved_pct
                     and loose.matched_saved_pct < loose.expanded_saved_pct, report)
-    audit.assertion(audit.sentence("Retrospectively, matched-count led among source-calibrated policies"),
+    audit.assertion(audit.sentence("Matched-count led among source-calibrated policies at LCBench's tightest reported"),
                     "Matched-count saves more at LCBench's tightest common realized-risk ceiling", True,
                     tight.matched_saved_pct > tight.expanded_saved_pct, report)
     audit.sentence("Among the full-source-calibrated policies, the best retrospective savings",
@@ -962,10 +962,6 @@ def check_pd1_step_savings(audit: Audit) -> None:
                               key(PAIRED_EXPANDED, "panels", PD, "target_curves"), evidence(len(rows)))
     audit.assertion(position, "Matched-count leads on total-step savings with higher risk at each displayed cap",
                     True, matched_total_leads and lower_risk, report)
-    for claim in ("The savings advantage did not transfer to total optimizer steps",
-                  "The LCBench savings advantage did not transfer to total optimizer steps"):
-        audit.assertion(audit.sentence(claim), "Matched-count leads on PD1 total steps at every displayed source cap",
-                        True, matched_total_leads, report)
 
 
 def check_pd1_selection_identity(audit: Audit, caps_per_risk: dict[str, int]) -> None:
@@ -1038,6 +1034,18 @@ def check_round22_pd1(audit: Audit) -> None:
                     len(matched_leads) + len(expanded_leads) == len(premature)
                     and all(row.expanded_risk_pct > row.matched_risk_pct for row in expanded_leads), source)
 
+    matched_total = sum(row.matched.total_steps_pct > row.expanded.total_steps_pct for row in replay.rows)
+    for prefix in ("On the held-out Neural Net Tuning Dataset (PD1)", "On held-out PD1, matched-count patience saved"):
+        audit.sentence(prefix, evidence(matched_total), evidence(len(replay.rows)))
+    reversal_claim = re.compile(
+        r"Fraction-only and expanded-grid patience saved more at the other (\w+), "
+        r"with higher realized premature-stop risk at each\."
+    )
+    claims = list(reversal_claim.finditer(audit.text))
+    audit.assertion(0, "Abstract and conclusion describe the PD1 ranking reversals", True, len(claims) == 2, source)
+    for claim in claims:
+        audit.number(claim.start(1), claim[1], evidence(len(expanded_leads)), "PD1 total-step ranking reversals")
+
     check_pd1_selection_identity(audit, {CAPPED: len(capped), PREMATURE: len(premature)})
     population = evidence(replay.full_runs)
     audit.sentence("We evaluate the {n} primary risks on all", evidence(len(RISKS)), population)
@@ -1057,17 +1065,14 @@ def check_round22_pd1(audit: Audit) -> None:
         audit.sentence(prefix, matched_capped, capped_count, matched_premature, premature_count)
 
     misses = [row for row in replay.covered if row.risk == CAPPED and row.expanded_risk_pct > row.cap_pct]
-    position = audit.sentence("On these {n} runs, expanded-grid patience exceeds", evidence(replay.covered_runs),
-                              *(evidence(row.cap_pct) for row in misses),
-                              *(evidence(row.expanded_risk_pct) for row in misses))
+    position = audit.sentence("Expanded-grid patience exceeded {n} of the {n} displayed caps on this subset")
     full_risk = {(row.risk, row.cap_pct): row.expanded_risk_pct for row in replay.rows}
     audit.assertion(position, "Expanded-grid meets these capped-regret caps on the full release", True,
                     all(full_risk[row.risk, row.cap_pct] <= row.cap_pct for row in misses), source)
     covered_premature = [row for row in replay.covered if row.risk == PREMATURE]
-    position = audit.sentence("It also exceeds all {n} displayed premature-stop caps", evidence(len(covered_premature)))
     audit.assertion(position, "Expanded-grid misses every displayed premature-stop cap on test-covered PD1", True,
                     all(row.expanded_risk_pct > row.cap_pct for row in covered_premature), source)
-    position = audit.sentence("Matched-count patience meets all {n} displayed caps", evidence(len(replay.covered)))
+    position = audit.sentence("Matched-count patience met all")
     audit.assertion(position, "Matched-count meets every displayed cap on test-covered PD1", True,
                     all(row.matched_risk_pct <= row.cap_pct for row in replay.covered), source)
 
@@ -1179,6 +1184,16 @@ def check_round18_pd1(audit: Audit) -> None:
         return Evidence(value, source)
 
     matched, expanded = (replay.fixed_caps[grid] for grid in ("matched", "expanded"))
+    labels = {CAPPED: "Capped regret", PREMATURE: "Premature-stop rate"}
+    check_replay_table(audit, "pd1-test-coverage", [
+        (labels[risk], (cap, point.release_risk_pct, expanded[risk, cap].release_risk_pct,
+                        point.covered_risk_pct, expanded[risk, cap].covered_risk_pct,
+                        point.mean_drop_pp, expanded[risk, cap].mean_drop_pp))
+        for (risk, cap), point in matched.items()
+    ], source)
+    audit.sentence("The full retained release has", evidence(replay.full_runs))
+    audit.sentence("The same source-selected policies are evaluated on",
+                   evidence(replay.covered_runs), evidence(replay.covered_workloads))
     reversal = matched.keys() == expanded.keys() and bool(matched) and all(
         expanded[key].release_risk_pct < point.release_risk_pct
         and expanded[key].covered_risk_pct > point.covered_risk_pct
@@ -1188,7 +1203,8 @@ def check_round18_pd1(audit: Audit) -> None:
     audit.sentence("We apply the same source-selected policies to the {n} runs from",
                    evidence(replay.covered_runs), evidence(replay.covered_workloads))
     displayed = evidence(len(matched))
-    position = audit.sentence("On these workloads, expanded-grid patience has higher realized validation risk", displayed)
+    position = audit.sentence("Expanded-grid patience had higher realized validation risk", displayed,
+                              evidence(replay.covered_workloads))
     audit.assertion(position, "PD1 risk ordering reverses and expanded-grid test accuracy falls more", True, reversal, source)
     expanded_misses = evidence(sum(point.covered_risk_pct > cap for (_, cap), point in expanded.items()))
     matched_meets = evidence(sum(point.covered_risk_pct <= cap for (_, cap), point in matched.items()))
@@ -1198,11 +1214,9 @@ def check_round18_pd1(audit: Audit) -> None:
                        evidence(replay.covered_runs), expanded_misses, displayed, larger_drops)
     audit.sentence("Matched-count met all {n} on that subset", matched_meets)
     audit.sentence("Matched-count stayed within all {n} caps on that subset", matched_meets)
-    cap = min(cap for risk, cap in matched if risk == CAPPED)
-    left, right = expanded[CAPPED, cap], matched[CAPPED, cap]
-    audit.sentence(r"At the {n}\% capped-regret source cap on this subset", evidence(cap),
-                   evidence(left.covered_risk_pct), evidence(right.covered_risk_pct))
-    audit.sentence("Mean test accuracy falls by", evidence(left.mean_drop_pp), evidence(right.mean_drop_pp))
+    audit.sentence("Expanded-grid patience exceeded {n} of the {n} displayed caps on this subset",
+                   expanded_misses, displayed)
+    audit.sentence("Matched-count patience met all", matched_meets)
 
     matched_best, expanded_best = (replay.best[grid] for grid in ("matched", "expanded"))
     low, high = sorted(matched_best)
@@ -2170,7 +2184,8 @@ def check_calibration_protocol(audit: Audit) -> None:
 
 def check_protocol_numbers(audit: Audit) -> None:
     from experiments.jmlr.phase1_replay import THRESHOLDS
-    from experiments.jmlr.phase2_public import PD1_OUTPUT, read_public
+    from experiments.jmlr.operating_points import CAP_FRACTIONS
+    from experiments.jmlr.phase2_public import PD1_OUTPUT, TUNE_BUDGETS, read_public
 
     write = audit.sentence
 
@@ -2228,7 +2243,37 @@ def check_protocol_numbers(audit: Audit) -> None:
           *implementation(public_code, "lag = max(1, int(round(0.1 * budget)))", 1, .1))
     write("The KAN veto uses the mean score", gate_seeds)
     point_grid = policy(EXPANDED, LC, CAPPED, PAT, "points", "saved")
-    write("For each risk, we use", derive(len(point_grid.value), point_grid, operation="number of source caps"))
+    write("For capped regret and premature-stop rate, we sweep",
+          derive(len(point_grid.value), point_grid, operation="number of source caps"),
+          *(key(EXPANDED, "panels", LC, "comparison", risk, "cap_range", edge)
+            for risk in RISKS for edge in (0, 1)))
+    write("The fixed-cap tables show",
+          *(Evidence(100 * fraction, "experiments/jmlr/operating_points.py#CAP_FRACTIONS")
+            for fraction in CAP_FRACTIONS))
+    audit.assertion(0, "Source caps use equally spaced fractions of each risk range", True,
+                    list(TUNE_BUDGETS) == [i * (1 / (len(point_grid.value) - 1)) for i in range(len(point_grid.value))],
+                    "experiments/jmlr/phase2_public.py#TUNE_BUDGETS")
+    calibration_path = ROOT / "experiments/jmlr/phase2c.py"
+    audit.assertion(write("The primary calibration weights source runs equally"),
+                    "Source calibration averages eligible runs equally", True,
+                    "return covered[..., 0].mean(axis=1), covered[..., metric].mean(axis=1) * scale"
+                    in calibration_path.read_text(encoding="utf-8"), "experiments/jmlr/phase2c.py")
+
+    nb_source = "experiments/data_public/nb201/conversion_audit.json"
+    nb_audit = json.loads((ROOT / nb_source).read_text(encoding="utf-8"))
+    excluded = [nb_audit["excluded"][dataset] for dataset in ("cifar100", "ImageNet16-120")]
+    schedules = [
+        [(int(budget), int(points), count) for entry, count in item["loss_coverage_by_budget_split_points"].items()
+         for budget, split, points in [entry.split("/")] if split == item["validation_split"]]
+        for item in excluded
+    ]
+    long_schedules = [max(schedule) for schedule in schedules]
+    position = write("In the sampled archive records for CIFAR-100 and ImageNet16-120",
+                     Evidence(long_schedules[0][0], nb_source), Evidence(long_schedules[0][1], nb_source))
+    audit.assertion(position, "Each excluded workload has one validation observation per sampled long run", True,
+                    all((budget, points, count) == (long_schedules[0][0], 1, len(item["candidate_ids"]))
+                        and item["complete_200_epoch_curves"] == 0
+                        for (budget, points, count), item in zip(long_schedules, excluded, strict=True)), nb_source)
     write("We assign whole workloads to folds in round-robin order", folds(EXPANDED))
     write("For standalone KAN, we calibrate", gate_seeds)
     write(r"Here \(\mathcal C\) is", *implementation("experiments/jmlr/phase2c.py", "np.linspace(0, cap_max, 201)", 201))
@@ -2285,17 +2330,18 @@ def check_protocol_numbers(audit: Audit) -> None:
     write("If the stop condition fails", *implementation(rule, '"adjust_lr": 50.0', 50),
           *implementation(rule, "plateau > 0.55 and lr_benefit > 0.4", .55, .4), *implementation(rule, '"continue": 10.0', 10))
     write("Its stopping score is", *implementation("experiments/jmlr/lcpfn_scores.py", "100 * (1 - p)", 100, 1))
-    write(r"\citet[Section~4.3 and Appendix~A]{adriaensen2023} use a confidence level",
+    write("They normalize the observed prefix before inference and use a confidence level",
           Evidence(.95, "https://arxiv.org/html/2310.20447#S4.SS3"))
     lcpfn_scores = "experiments/jmlr/lcpfn_scores.py"
     published_rule = (
-        "The published rule checks improvement probabilities against a cross-run incumbent at each "
-        r"remaining evaluation \citep[Section~4.3]{adriaensen2023}"
+        r"At each decision cutoff, \citet[Section~4.3]{adriaensen2023} estimate, for each remaining epoch, "
+        "the probability of beating the best result observed across runs so far."
     )
-    audit.assertion(audit.sentence("The published rule checks"), "Published LC-PFN incumbent and prediction horizon",
+    audit.assertion(write(r"At each decision cutoff, \citet[Section~4.3]{adriaensen2023}"),
+                    "Published LC-PFN incumbent and prediction horizon",
                     True, published_rule in audit.text, "https://arxiv.org/html/2310.20447#S4.SS3")
-    adaptation = audit.sentence("Our adaptation checks whether validation accuracy at the final evaluation is "
-                                "likely to exceed the current run's best observed validation accuracy")
+    adaptation = write("Our exploratory adaptation predicts improvement over the current run's best observed "
+                       "validation accuracy at the final evaluation using clipped validation accuracy")
     scorer = (ROOT / lcpfn_scores).read_text(encoding="utf-8")
     cadence = re.search(r"^FIRST, EVERY, MAX_X, MAX_CTX = (\d+), (\d+),", scorer, re.MULTILINE)
     position = write("The replay checks after evaluation",
@@ -2390,7 +2436,7 @@ def check_repeated_numbers(audit: Audit) -> None:
     zero = Evidence(0, "zero reference")
     one = Evidence(1, "one selected object")
     write = audit.sentence
-    for prefix in ("In historical four-feature", "Formula analysis covers", "The four-feature KAN is the same comparator",
+    for prefix in ("In historical four-feature", "The four-feature KAN is the same comparator",
                    "The stability analysis measures", "The veto results use", "The veto rows use",
                    "Under LOBO, the four-feature",
                    r"Table~\ref{tab:delay-control} reports"):
@@ -2544,10 +2590,9 @@ def main() -> int:
         audit.assertion(0, f"Audited section {heading}", True, audit.text.count(heading) == 1, "manuscript sections")
     abstract = re.search(r"\\begin\{abstract\}(.*?)\\end\{abstract\}", audit.text, re.S)
     abstract_words = len(abstract[1].split()) if abstract else None
-    opening = ("A patience count measured in logged evaluations covers a different share of training when "
-               "runs differ in length, so settings tuned on a single benchmark may not transfer.")
-    audit.assertion(abstract.start() if abstract else 0, "Abstract retains its opening sentence", True,
-                    " ".join(abstract[1].split()).startswith(opening) if abstract else None, "round 20 opening sentence")
+    audit.assertion(abstract.start() if abstract else 0, "Abstract names all three patience policies", True,
+                    all(name in abstract[1].lower() for name in ("matched-count", "fraction-only", "expanded-grid"))
+                    and "both grids" not in abstract[1].lower() if abstract else None, "Round 26 abstract requirements")
     audit.assertion(abstract.start() if abstract else 0, f"Abstract word limit ({abstract_words}/250)", True,
                     abstract_words <= 250 if abstract_words is not None else None, "whitespace-delimited words")
     for document in re.finditer(r"\\begin\{document\}(.*?)\\end\{document\}", audit.text, re.DOTALL):
