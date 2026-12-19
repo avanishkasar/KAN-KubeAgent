@@ -15,6 +15,7 @@ from typing import Any, NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
 PAPER = ROOT / "paper/tmlr/main.tex"
+SUPPLEMENT = PAPER.with_name("artifact-supplement.tex")
 RESULTS = ROOT / "experiments/results/jmlr"
 OPERATING = "figures/operating_points.md"
 GRID_OPERATING = "figures/operating_points_grids.md"
@@ -96,8 +97,9 @@ def difference(file: str, panel: str, risk: str, method: str = KAN) -> Evidence:
 
 
 class Audit:
-    def __init__(self, text: str) -> None:
-        self.text = text
+    def __init__(self, manuscript: str, supplement: str) -> None:
+        self.text = manuscript + "\n" + supplement
+        self.manuscript_lines = manuscript.count("\n") + 1
         self.results: list[tuple[int, str, str]] = []
         self.checked: set[int] = set()
 
@@ -156,7 +158,9 @@ class Audit:
     def report(self) -> int:
         counts = Counter(status for _, status, _ in self.results)
         for line, status, message in sorted(self.results, key=lambda result: result[0]):
-            print(f"{status} {PAPER.relative_to(ROOT).as_posix()}:{line} {message}")
+            path = PAPER if line <= self.manuscript_lines else SUPPLEMENT
+            source_line = line if path == PAPER else line - self.manuscript_lines
+            print(f"{status} {path.relative_to(ROOT).as_posix()}:{source_line} {message}")
         print("Summary: " + ", ".join(f"{counts[status]} {status}" for status in ("PASS", "FAIL", "UNMATCHED")))
         return int(bool(counts["FAIL"] or counts["UNMATCHED"]))
 
@@ -845,9 +849,9 @@ def check_common_realized_risk(audit: Audit) -> None:
     by_ceiling = {row.ceiling_pct: row for row in rows}
     sweeps = [(policy(file, LC, CAPPED, PAT, "points", "saved"),
                policy(file, LC, CAPPED, PAT, "points", "risk")) for file in (PAIRED_MATCHED, PAIRED_EXPANDED)]
-    for row in re.finditer(r"^(\d+\.\d+) & .+?\\\\$", table[1], re.M):
-        offset = table.start(1) + row.start()
-        ceiling = float(row[1])
+    for row in re.finditer(r"^LCBench & ((\d+\.\d+) & .+?\\\\)$", table[1], re.MULTILINE):
+        offset = table.start(1) + row.start(1)
+        ceiling = float(row[2])
         if ceiling in seen or ceiling not in by_ceiling:
             audit.record(offset, "UNMATCHED", f"Unexpected common realized-risk ceiling {ceiling:g}")
             continue
@@ -857,13 +861,14 @@ def check_common_realized_risk(audit: Audit) -> None:
         for saved, risk in sweeps:
             highest = max((s for s, r in zip(saved.value, risk.value, strict=True) if r <= ceiling), default=0)
             fields.append(derive(highest, saved, risk, operation="max savings at or below realized ceiling"))
-        audit.numbers(offset, row[0], fields, "Common realized-risk table")
+        audit.numbers(offset, row[1], fields, "Common realized-risk table")
         audit.assertion(offset, "Comparison agrees with exact target-risk filter", True,
                         tuple(field.value for field in fields[1:]) == expected[1:], report)
     audit.assertion(table.start(), "Common realized-risk table covers every configured ceiling", True,
                     seen == set(by_ceiling), report)
     tight, middle, loose = sorted(rows)
-    audit.assertion(audit.sentence("Matched-count patience leads at the tightest ceiling"),
+    audit.assertion(audit.sentence("Matched-count patience leads at the tightest LCBench ceiling of",
+                                   *(Evidence(value, report) for value in tight)),
                     "Common realized-risk ordering across ceilings", True,
                     tight.matched_saved_pct > tight.expanded_saved_pct
                     and middle.matched_saved_pct == middle.expanded_saved_pct
@@ -937,14 +942,6 @@ def check_pd1_step_savings(audit: Audit) -> None:
 
     capped = [row for row in rows if row.risk == CAPPED]
     premature = [row for row in rows if row.risk == PREMATURE]
-    first = min(capped, key=lambda row: row.cap_pct)
-    audit.sentence(r"At the {n}\% PD1 capped-regret source cap", evidence(first.cap_pct),
-                   evidence(first.expanded.per_run_pct), evidence(first.expanded.total_steps_pct))
-    audit.sentence(r"Matched-count patience saves {n}\% per run and",
-                   evidence(first.matched.per_run_pct), evidence(first.matched.total_steps_pct))
-    audit.sentence("Their realized capped regrets are", evidence(first.expanded_risk_pct),
-                   evidence(first.matched_risk_pct))
-
     both_miss = all(min(row.matched_risk_pct, row.expanded_risk_pct) > row.cap_pct for row in premature)
     position = audit.sentence("Matched-count and expanded-grid patience exceed all", evidence(len(premature)))
     audit.assertion(position, "Displayed PD1 premature-stop risks exceed the caps", True, both_miss, report)
@@ -1081,7 +1078,8 @@ def check_replay_table(audit: Audit, label: str, rows: list[tuple[str, tuple[flo
     if table is None:
         audit.record(0, "UNMATCHED", f"Missing table {label}")
         return
-    matches = list(re.finditer(r"^(?:Capped regret|Premature-stop rate|\d+\.\d+) & .+?\\\\$", table[1], re.M))
+    headings = "|".join(re.escape(heading) for heading in dict.fromkeys(heading for heading, _ in rows))
+    matches = list(re.finditer(rf"^(?:{headings}) & (.+?\\\\)$", table[1], re.MULTILINE))
     audit.assertion(table.start(), f"{label} includes all replay rows", True, len(matches) == len(rows), source)
     for match, (heading, values) in zip(matches, rows):
         offset = table.start(1) + match.start()
@@ -1112,7 +1110,8 @@ def check_round16_replays(audit: Audit) -> None:
     labels = {CAPPED: "Capped regret", PREMATURE: "Premature-stop rate"}
     check_replay_table(audit, "lcbench-time",
                        [(labels[row.risk], row[1:]) for row in resource_report.timing], resource_source)
-    check_replay_table(audit, "pd1-common-risk", [("", row) for row in resource_report.common_risk], resource_source)
+    check_replay_table(audit, "common-realized-risk", [("PD1", row) for row in resource_report.common_risk],
+                       resource_source)
     check_replay_table(audit, "pd1-dataset-bootstrap",
                        [(labels[row.risk], (row.cap, *row.workload_interval, *row.dataset_interval))
                         for row in cluster_report.rows], cluster_source)
@@ -1128,8 +1127,6 @@ def check_round16_replays(audit: Audit) -> None:
     audit.sentence(r"At the full-source {n}\% capped-regret cap, expanded-grid and matched-count",
                    *(resource(value) for value in (top.cap, top.expanded_time, top.matched_time,
                                                    top.expanded_epochs, top.matched_epochs)))
-    audit.sentence(r"At the {n}\% LCBench capped-regret source cap, expanded-grid and matched-count",
-                   *(resource(value) for value in (top.cap, top.expanded_time, top.matched_time)))
     low, high = resource_report.common_risk
     audit.sentence("At a common realized capped-regret ceiling of", *(resource(value) for value in low))
     position = audit.sentence("At the higher realized capped-regret ceiling of", resource(high[0]),
@@ -1157,7 +1154,8 @@ def check_round16_replays(audit: Audit) -> None:
         Evidence(2, "workload and dataset interval columns"),
         confidence,
     )
-    caption = re.search(r"^\\caption\{(Full-source leave-one-benchmark-out PD1 \(Neural Net Tuning Dataset\) total optimizer-step savings.*?)\}$", audit.text, re.M)
+    caption = re.search(r"^\\caption\{(Savings in percent at common realized capped-regret ceilings.*?)\}$",
+                        audit.text, re.MULTILINE)
     if caption:
         audit.numbers(caption.start(1), caption[1], [resource(resource_report.pd1_points)], "PD1 sweep size")
     else:
@@ -1679,8 +1677,6 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     write("In an exploratory replay of", derive(sum(w["curves"] for w in workloads), cohorts, operation="sum workload curves"),
           derive(len(workloads), cohorts, operation="count workloads"))
     write("Capped regret averages validation regret clipped at", *definitions)
-    write("Capped regret uses a per-curve cap of", definitions[0])
-    write("The premature-stop rate is the percentage of curves with validation regret above", definitions[1])
     write("The per-curve clipping limit is", definitions[0])
     percentile_source = ROOT / "experiments/jmlr/phase2_public.py"
     percentiles = re.search(r"np\.percentile\(finite, \[([\d.]+), ([\d.]+)\]\)",
@@ -1770,10 +1766,6 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
                     complete and premature_gain_caps[KAN_VETO] == premature_gain_caps[RIDGE_VETO], DELAY)
     audit.assertion(offset, "No LCBench veto savings gain at fixed capped-regret caps", True,
                     not any(veto_savings[CAPPED].values()) if complete else None, DELAY)
-    frontier_caption = re.search(r"^\\caption\{(Source-cap operating points for LOBO LCBench with full-budget fallback\..*)\}$", audit.text, re.MULTILINE)
-    if frontier_caption:
-        audit.numbers(frontier_caption.start(1), frontier_caption[1], [*definitions, feature_count], "frontier caption")
-
     write("We replay {n} exploratory control grids", Evidence(len((WIDE, FRACTION)), f"count({WIDE}, {FRACTION})"), folds(WIDE))
     epochs = [counts[0], epoch_max.value, *(k for k in counts if k > epoch_max.value)]
     write("The wide absolute-count grid adds to counts", *(derive(k, grid, operation="ordered distinct counts") for k in epochs))
@@ -1883,12 +1875,12 @@ def check_prose(audit: Audit, operating: list[str]) -> None:
     max_saved = derive(max(frac), src, operation="max saved")
     write(target_savings, min_saved, max_saved, cap_count)
     write("With the full source mixture, fraction-only and expanded-grid patience saved", min_saved, max_saved, cap_count)
-    summary = write("On held-out LCBench with the full source mixture, fraction-only and expanded-grid patience tie", cap_count)
+    summary = write("Fraction-only patience saves more than matched-count patience and ties expanded-grid patience")
     fractions_saved = grid_saved("Patience x min_delta (fraction-only)")
     expanded_saved_report = grid_saved("Patience x min_delta (expanded)")
     audit.assertion(summary, "Reported fraction-only and expanded-grid savings tie at every full-source LCBench cap",
                     True, fractions_saved == expanded_saved_report, grid_md)
-    position = write("Fraction-only patience saves more than matched-count patience and ties expanded-grid patience")
+    position = summary
     intro = write("With full-source calibration, fraction-only and expanded-grid patience saved", cap_count)
     from experiments.jmlr.operating_points import CAP_FRACTIONS
 
@@ -2036,8 +2028,7 @@ def check_frontier_and_cohort_tables(audit: Audit) -> None:
                     offset += len(cell) + 3
                 continue
             elif name == "grid" and label in PANELS:
-                fields = [policy(file, PANELS[label], risk, method, "area")
-                          for file, method in ((EPOCH, PAT), (EXPANDED, PAT), (EXPANDED, KAN)) for risk in RISKS]
+                fields = [policy(EXPANDED, PANELS[label], risk, KAN, "area") for risk in RISKS]
             elif name == "main" and label in ("LOWO", "LOBO", "Pooled"):
                 target = cells.pop(0)
                 offset += len(target) + 3
@@ -2399,14 +2390,13 @@ def check_repeated_numbers(audit: Audit) -> None:
     zero = Evidence(0, "zero reference")
     one = Evidence(1, "one selected object")
     write = audit.sentence
-    for prefix in ("In historical four-feature", "Formula analysis covers", "The four-feature KAN column",
-                   "The dash-dot green line shows expanded-grid patience with a four-feature KAN veto",
-                   "The stability analysis measures", "The veto rows use", "Under LOBO, the four-feature",
+    for prefix in ("In historical four-feature", "Formula analysis covers", "The four-feature KAN is the same comparator",
+                   "The stability analysis measures", "The veto results use", "The veto rows use",
+                   "Under LOBO, the four-feature",
                    r"Table~\ref{tab:delay-control} reports"):
         write(prefix, four)
     for prefix in ("The seven-feature comparison adds", "We designed expanded-grid patience and the later controls, including"):
         write(prefix, seven)
-    write("The solid blue and dashed orange lines show", four, seven)
     for prefix in ("A count measured", "The resulting operating points define",
                    "This formula illustrates"):
         write(prefix, one)
@@ -2442,7 +2432,7 @@ def check_repeated_numbers(audit: Audit) -> None:
         audit.numbers(m.start(), m[0], [difference(DELAY, OWN, MEAN, KAN_VETO),
                       difference(DELAY, OWN, PREMATURE, KAN_VETO), derive(len(groups.value), groups, operation="workloads")],
                       "own v2 veto")
-    for m in re.finditer(r"^(?:Panel & Absolute-count patience|Panel & Fixed delay & Four-feature KAN veto|Split & Target & Four-feature KAN"
+    for m in re.finditer(r"^(?:Panel & Four-feature KAN|Panel & Fixed delay & Four-feature KAN veto|Split & Target & Four-feature KAN"
                          r"|Panel & \\shortstack\{Expanded-grid|Panel & \\shortstack\{Source cap).+$",
                          audit.text, re.M):
         fields = ([four, seven, four] if "Panel & \\shortstack{Expanded-grid" in m[0] else
@@ -2483,7 +2473,7 @@ def check_lcbench_dataset(audit: Audit, bibliography: str) -> None:
 
 
 def main() -> int:
-    audit = Audit(PAPER.read_text(encoding="utf-8"))
+    audit = Audit(PAPER.read_text(encoding="utf-8"), SUPPLEMENT.read_text(encoding="utf-8"))
     audit.assertion(0, "Descriptive frontier tables have no significance notation", True,
                     not re.search(r"(?i)\bHolm\b|\b(?:starred|significant|significance)\b|\^\{\*\}|\\sig\b", audit.text),
                     "round 11 descriptive reporting convention")
@@ -2547,8 +2537,8 @@ def main() -> int:
     check_secondary_results(audit)
     check_repeated_numbers(audit)
     for heading in (r"\begin{abstract}", r"\subsection{Patience savings and realized risk at fixed source caps}",
-                    r"\subsection{Absolute-count patience can leave no feasible source setting}",
-                    r"\subsection{Budget-relative units and grid coverage}",
+                    r"\section{Resource savings and clustering sensitivity}",
+                    r"\section{Fixed-cap sensitivity analyses}",
                     r"\subsection{Standalone comparisons on the primary risks}",
                     r"\subsection{Vetoes, fixed delay, and sensitivity}"):
         audit.assertion(0, f"Audited section {heading}", True, audit.text.count(heading) == 1, "manuscript sections")
@@ -2560,8 +2550,8 @@ def main() -> int:
                     " ".join(abstract[1].split()).startswith(opening) if abstract else None, "round 20 opening sentence")
     audit.assertion(abstract.start() if abstract else 0, f"Abstract word limit ({abstract_words}/250)", True,
                     abstract_words <= 250 if abstract_words is not None else None, "whitespace-delimited words")
-    body = audit.text.index(r"\begin{document}") + len(r"\begin{document}")
-    audit.remaining(body, audit.text[body:])
+    for document in re.finditer(r"\\begin\{document\}(.*?)\\end\{document\}", audit.text, re.DOTALL):
+        audit.remaining(document.start(1), document[1])
     return audit.report()
 
 
