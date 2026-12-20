@@ -1,7 +1,9 @@
-# Versions used for the reported runs (Python 3.12, CPU only)
+# Python 3.12 replay and figure environment
+--extra-index-url https://download.pytorch.org/whl/cpu
 numpy==2.5.5
 scipy==1.18.1
-torch==2.15.0
+torch==2.15.0+cpu; platform_system == "Linux" or platform_system == "Windows"
+torch==2.15.0; platform_system == "Darwin"
 pykan==0.2.8
 scikit-learn==1.9.1
 interpret==0.7.8
@@ -9,3 +11,8 @@ matplotlib==3.11.2
 pandas==3.1.2
 sympy==1.14.0
 PyYAML==6.0.4
+psutil==7.2.2
+threadpoolctl==3.8.0
+tqdm==4.70.1
+# Imported by the historical symbolic replay when PySR is enabled.
+pysr==2.7.3
