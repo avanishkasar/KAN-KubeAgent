@@ -1,7 +1,7 @@
-# Budget-relative patience for early stopping (anonymous review copy)
+# Fixed-count and budget-fraction patience in early-stopping replay (anonymous review copy)
 
 Code, recorded learning curves and archived outputs for the anonymous TMLR submission
-*Budget-Relative Patience for Early Stopping: Savings on LCBench, Cap Failures on PD1*.
+*Fixed-Count and Budget-Fraction Patience in Cross-Benchmark Early-Stopping Replay*.
 The replay tables use the archived JSON in [`experiments/results/jmlr/`](experiments/results/jmlr/). The manuscript and artifact-supplement sources are in [`paper/tmlr/`](paper/tmlr/).
 The earlier live experiment uses `experiments/results/closed_loop*.json`.
 

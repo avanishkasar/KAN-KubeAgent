@@ -126,17 +126,26 @@ def read_public(path: Path, benchmark: str = "lcbench") -> tuple[dict[str, list[
     return groups, audit
 
 
-def regret_at(loss: list[float | None], best: int, full: int) -> float:
-    if best < 0 or full < 0 or loss[best] is None or loss[full] is None:
+def regret_at(
+    loss: list[float | None], best: int, full: int, *, reference: list[float | None] | None = None,
+) -> float:
+    if reference is None:
+        reference = loss
+    if best < 0 or full < 0 or loss[best] is None or reference[full] is None:
         return np.nan
-    if best == full or loss[best] == loss[full]:
+    if (reference is loss and best == full) or loss[best] == reference[full]:
         return 0.0
-    if loss[full] <= 0:
+    if reference[full] <= 0:
         return np.nan
-    return (loss[best] - loss[full]) / loss[full]
+    return (loss[best] - reference[full]) / reference[full]
 
 
-def metrics_at_each_epoch(run: dict) -> Array:
+def best_validation_index(loss: list[float | None]) -> int:
+    return min((i for i, v in enumerate(loss) if v is not None and np.isfinite(v)),
+               key=loss.__getitem__, default=-1)
+
+
+def metrics_at_each_epoch(run: dict, *, validation_reference: list[float | None] | None = None) -> Array:
     val, test = run["val_loss"], run["test_loss"]
     accuracy = run.get("test_acc")
     budget = len(val)
@@ -145,13 +154,14 @@ def metrics_at_each_epoch(run: dict) -> Array:
     # compute using recorded training steps, including the shorter final interval.
     steps = np.asarray(run.get("global_step", range(1, budget + 1)), dtype=float)
     saved = 100 * (1 - steps / steps[-1])
-    full = min((i for i, v in enumerate(val) if v is not None and np.isfinite(v)),
-               key=val.__getitem__, default=-1)
+    full = best_validation_index(val)
+    reference_index = full if validation_reference is None else best_validation_index(validation_reference)
     best = -1
     for i in range(budget):
         if val[i] is not None and np.isfinite(val[i]) and (best < 0 or val[i] < val[best]):
             best = i
-        vr, tr = regret_at(val, best, full), regret_at(test, best, full)
+        vr = regret_at(val, best, reference_index, reference=validation_reference)
+        tr = regret_at(test, best, full)
         acc_drop = np.nan
         if accuracy is not None and best >= 0 and full >= 0:
             if accuracy[best] is not None and accuracy[full] is not None:
@@ -161,6 +171,27 @@ def metrics_at_each_epoch(run: dict) -> Array:
                      tr > B.REGRET_FAIL if np.isfinite(tr) else np.nan,
                      acc_drop, min(100 * vr, 10.0)]
     return result
+
+
+def patience_replay(
+    loss: list[float | None], settings: list[tuple[int | float, float]], checks: Indices,
+) -> tuple[Indices, Array, int]:
+    """Patience stops, finite-loss prefix input, and the common failure stop."""
+    budget = len(loss)
+    observed = np.asarray([v is not None and np.isfinite(v) for v in loss])
+    raw = np.where(observed, np.asarray(loss, dtype=float), np.inf)
+    failure = budget
+    values = loss
+    if not observed.all():
+        first_invalid = int(np.flatnonzero(~observed)[0]) + 1
+        after_failure = checks[(checks >= first_invalid) & (checks < budget)]
+        failure = int(after_failure[0]) if len(after_failure) else budget
+        values = raw
+    stops = np.empty(len(settings), dtype=np.int64)
+    for j, (k, delta) in enumerate(settings):
+        k = k if k >= 1 else max(1, int(round(k * budget)))
+        stops[j] = min(P.stop_patience_delta(values, k, delta), failure)
+    return stops, raw, failure
 
 
 def prepare(groups: dict[str, list[dict]]) -> Cohort:
@@ -207,19 +238,9 @@ def prepare(groups: dict[str, list[dict]]) -> Cohort:
         complete_test_accuracy[i] = accuracy is not None and all(
             a is not None and np.isfinite(a) for a in accuracy
         )
-        observed = np.asarray([v is not None and np.isfinite(v) for v in val])
-        raw = np.where(observed, np.asarray(val, dtype=float), np.inf)
+        patience[:, i], raw, failure[i] = patience_replay(val, PATIENCE, checks)
         prefix_average[i, :budget] = np.cumsum(raw) / np.arange(1, budget + 1)
         prefix_best[i, :budget] = np.minimum.accumulate(raw)
-        if not observed.all():
-            first_invalid = int(np.flatnonzero(~observed)[0]) + 1
-            after_failure = checks[(checks >= first_invalid) & (checks < budget)]
-            failure[i] = after_failure[0] if len(after_failure) else budget
-        for j, (k, delta) in enumerate(PATIENCE):
-            # k < 1 is a fraction of the run's budget (budget-relative patience; default grid has none).
-            k = k if k >= 1 else max(1, int(round(k * budget)))
-            stop = P.stop_patience_delta(val, k, delta) if observed.all() else P.stop_patience_delta(raw, k, delta)
-            patience[j, i] = min(stop, failure[i])
         outcome[i, :budget] = metrics_at_each_epoch(run)
 
         # Invalid checkpoints never enter the gate's fit or prediction. At the

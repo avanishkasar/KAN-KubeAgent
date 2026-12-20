@@ -120,12 +120,19 @@ def prechelt_stops(groups: dict[str, list[dict]], cohort: L.Cohort) -> L.Indices
 
 def source_risk(source: L.Cohort, train, outs, risk: str):
     """Mean saved and mean risk on the source, exactly as patience_folds(multi=True)."""
+    full = L.policy_outcomes(source, train, source.budgets[train])
+    coverage = source.complete_test_accuracy[train] if risk == "test_accuracy_drop_pp" else None
+    return source_risk_from_outcomes(outs, full, risk, coverage=coverage)
+
+
+def source_risk_from_outcomes(
+    outs: L.Array, full: L.Array, risk: str, *, coverage: np.ndarray | None = None,
+) -> tuple[L.Array, L.Array]:
     metric, _ = L.RISKS[risk]
     scale = 100 if risk == "premature_rate_pct" else 1
-    full = L.policy_outcomes(source, train, source.budgets[train])
     evaluable = np.isfinite(full[:, metric])
-    if risk == "test_accuracy_drop_pp":
-        evaluable &= source.complete_test_accuracy[train]
+    if coverage is not None:
+        evaluable &= coverage
     covered = outs[:, evaluable]
     if not covered.shape[1]:
         nan = np.full(len(outs), np.nan)
@@ -467,10 +474,8 @@ def run_panel(name, jobs, cohort, shared, workers, n_boot, *, record_fixed_caps:
     return panel
 
 
-def build(exclude: str = "", *, prechelt: bool = False) -> tuple[
-    Cohort, dict[str, tuple[str, ...]], dict[str, list[PanelFold]]
-]:
-    """Cohort, workloads per benchmark and panel definitions (shared with patience_per_source)."""
+def load_groups(exclude: str = "") -> tuple[dict[str, list[dict]], dict[str, tuple[str, ...]]]:
+    """Load the replay cohorts in archive order, grouped by workload."""
     own = {}
     for w in G.WORKLOAD_LABELS:
         path = B.REPO_ROOT / "experiments" / "data_v2" / f"curves_{w}.jsonl"
@@ -487,15 +492,26 @@ def build(exclude: str = "", *, prechelt: bool = False) -> tuple[
         raise SystemExit(f"unknown workloads: {sorted(drop - set(groups))}")
     groups = {k: v for k, v in groups.items() if k not in drop}
     sources = {b: tuple(w for w in ws if w not in drop) for b, ws in sources.items()}
+    return groups, sources
+
+
+def lobo_panels(sources: dict[str, tuple[str, ...]]) -> dict[str, list[PanelFold]]:
+    all_workloads = tuple(w for workloads in sources.values() for w in workloads)
+    return {f"lobo/{b}": [(b, tuple(w for w in all_workloads if w not in held), held)]
+            for b, held in sources.items()}
+
+
+def build(exclude: str = "", *, prechelt: bool = False) -> tuple[
+    Cohort, dict[str, tuple[str, ...]], dict[str, list[PanelFold]]
+]:
+    """Cohort, workloads per benchmark and panel definitions (shared with patience_per_source)."""
+    groups, sources = load_groups(exclude)
     with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
         base = L.prepare(groups)
     cohort = Cohort(**vars(base), prechelt=prechelt_stops(groups, base) if prechelt else None)
-    all_w = tuple(groups)
-    panels: dict[str, list[PanelFold]] = {}
-    for b, held in sources.items():
-        panels[f"lobo/{b}"] = [(b, tuple(w for w in all_w if w not in held), held)]
+    panels = lobo_panels(sources)
     pooled = [tuple(w for names in sources.values() for w in names[i::5]) for i in range(5)]
-    panels["pooled"] = [(f"fold_{i}", tuple(w for w in all_w if w not in h), h) for i, h in enumerate(pooled)]
+    panels["pooled"] = [(f"fold_{i}", tuple(w for w in groups if w not in h), h) for i, h in enumerate(pooled)]
     for b in ("own_v2", "lcbench", "pd1"):
         panels[f"lowo/{b}"] = [(w, tuple(s for s in sources[b] if s != w), (w,)) for w in sources[b]]
     return cohort, sources, panels

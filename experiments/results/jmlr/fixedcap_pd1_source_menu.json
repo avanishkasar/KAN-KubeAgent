@@ -1,0 +1,2668 @@
+{
+  "archives": {
+    "matched": "phase2c_paired_union.json",
+    "expanded": "phase2c_paired_both.json",
+    "fraction": "phase2c_relonly.json"
+  },
+  "archive_wide_counts": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    18,
+    19,
+    20,
+    21,
+    22,
+    24,
+    25,
+    26,
+    30,
+    32,
+    38,
+    40,
+    50,
+    60,
+    63,
+    71,
+    75,
+    80,
+    100,
+    125,
+    126,
+    141,
+    150,
+    200,
+    212,
+    250,
+    283,
+    354,
+    424,
+    566,
+    707
+  ],
+  "pd1_summary": {
+    "matched": {
+      "exceedances_by_risk": {
+        "capped_val_regret_pct": 20,
+        "premature_rate_pct": 19
+      },
+      "test_covered_exceedances": 0,
+      "vs_fraction": {
+        "total_steps_saved_pct": {
+          "matched_leads": 39,
+          "baseline_leads": 3,
+          "ties": 0
+        },
+        "mean_per_run_saved_pct": {
+          "matched_leads": 7,
+          "baseline_leads": 35,
+          "ties": 0
+        }
+      },
+      "vs_expanded": {
+        "total_steps_saved_pct": {
+          "matched_leads": 39,
+          "baseline_leads": 3,
+          "ties": 0
+        },
+        "mean_per_run_saved_pct": {
+          "matched_leads": 7,
+          "baseline_leads": 35,
+          "ties": 0
+        }
+      }
+    },
+    "source_only": {
+      "exceedances_by_risk": {
+        "capped_val_regret_pct": 19,
+        "premature_rate_pct": 16
+      },
+      "test_covered_exceedances": 0,
+      "vs_fraction": {
+        "total_steps_saved_pct": {
+          "matched_leads": 36,
+          "baseline_leads": 3,
+          "ties": 3
+        },
+        "mean_per_run_saved_pct": {
+          "matched_leads": 2,
+          "baseline_leads": 37,
+          "ties": 3
+        }
+      },
+      "vs_expanded": {
+        "total_steps_saved_pct": {
+          "matched_leads": 36,
+          "baseline_leads": 3,
+          "ties": 3
+        },
+        "mean_per_run_saved_pct": {
+          "matched_leads": 2,
+          "baseline_leads": 37,
+          "ties": 3
+        }
+      }
+    },
+    "fraction": {
+      "exceedances_by_risk": {
+        "capped_val_regret_pct": 5,
+        "premature_rate_pct": 17
+      },
+      "test_covered_exceedances": 5
+    },
+    "expanded": {
+      "exceedances_by_risk": {
+        "capped_val_regret_pct": 5,
+        "premature_rate_pct": 17
+      },
+      "test_covered_exceedances": 5
+    }
+  },
+  "panels": {
+    "pd1": {
+      "source_runs": 3844,
+      "target_runs": 1398,
+      "test_covered_runs": 800,
+      "source_horizons": [
+        40,
+        50,
+        200
+      ],
+      "source_only_counts": [
+        2,
+        4,
+        5,
+        6,
+        8,
+        10,
+        12,
+        15,
+        16,
+        20,
+        25,
+        30,
+        40,
+        50,
+        60,
+        80,
+        100
+      ],
+      "changed_selections_this_sweep": {
+        "capped_val_regret_pct": 14,
+        "premature_rate_pct": 12
+      },
+      "rows": [
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.0,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                150,
+                0.001
+              ],
+              "mean_per_run_saved_pct": 3.6318177352141734,
+              "realized_risk_pct": 0.027024880337594197,
+              "total_steps_saved_pct": 14.75873703020959,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": null,
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": 0.0,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": null,
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": 0.0,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": null,
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": 0.0,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.05,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                63,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 9.494139829297966,
+              "realized_risk_pct": 0.20061110965973958,
+              "total_steps_saved_pct": 29.629286024941294,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.5,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 15.838034484358365,
+              "realized_risk_pct": 0.04923042481791963,
+              "total_steps_saved_pct": 10.930653125777678,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.5,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 15.838034484358365,
+              "realized_risk_pct": 0.04923042481791963,
+              "total_steps_saved_pct": 10.930653125777678,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                80,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 9.503710693076009,
+              "realized_risk_pct": 0.27601725196608684,
+              "total_steps_saved_pct": 31.02900506059004,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.1,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                50,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 10.886016336535041,
+              "realized_risk_pct": 0.297229754161355,
+              "total_steps_saved_pct": 32.214748739619104,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.4,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 24.86740100478779,
+              "realized_risk_pct": 0.10303754566406047,
+              "total_steps_saved_pct": 19.886955183553646,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.4,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 24.86740100478779,
+              "realized_risk_pct": 0.10303754566406047,
+              "total_steps_saved_pct": 19.886955183553646,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                50,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 10.886016336535041,
+              "realized_risk_pct": 0.297229754161355,
+              "total_steps_saved_pct": 32.214748739619104,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.15000000000000002,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                40,
+                0.001
+              ],
+              "mean_per_run_saved_pct": 9.329065959397537,
+              "realized_risk_pct": 0.11818636159565983,
+              "total_steps_saved_pct": 24.991972508945125,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.4,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 28.28715722549729,
+              "realized_risk_pct": 0.16545142527119042,
+              "total_steps_saved_pct": 24.596620388708445,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.4,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 28.28715722549729,
+              "realized_risk_pct": 0.16545142527119042,
+              "total_steps_saved_pct": 24.596620388708445,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                40,
+                0.001
+              ],
+              "mean_per_run_saved_pct": 9.329065959397537,
+              "realized_risk_pct": 0.11818636159565983,
+              "total_steps_saved_pct": 24.991972508945125,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.2,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                38,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 14.438442529896863,
+              "realized_risk_pct": 0.4310401951254011,
+              "total_steps_saved_pct": 35.36639802574213,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.3,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 33.41256598923145,
+              "realized_risk_pct": 0.24443865822816307,
+              "total_steps_saved_pct": 28.38824199343799,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.3,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 33.41256598923145,
+              "realized_risk_pct": 0.24443865822816307,
+              "total_steps_saved_pct": 28.38824199343799,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                40,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 13.552756865685923,
+              "realized_risk_pct": 0.40020269111822,
+              "total_steps_saved_pct": 34.67965637016586,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.25,
+          "displayed": true,
+          "policies": {
+            "matched": {
+              "setting": [
+                38,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 16.592804461350397,
+              "realized_risk_pct": 0.7418949948418048,
+              "total_steps_saved_pct": 40.11263476548622,
+              "test_covered_risk_pct": 0.005260816226689641,
+              "mean_test_accuracy_drop_pp": 0.00524257069999999
+            },
+            "expanded": {
+              "setting": [
+                0.3,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 33.41256598923145,
+              "realized_risk_pct": 0.24443865822816307,
+              "total_steps_saved_pct": 28.38824199343799,
+              "test_covered_risk_pct": 0.2953913538915052,
+              "mean_test_accuracy_drop_pp": 0.33359106486250006
+            },
+            "fraction": {
+              "setting": [
+                0.3,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 33.41256598923145,
+              "realized_risk_pct": 0.24443865822816307,
+              "total_steps_saved_pct": 28.38824199343799,
+              "test_covered_risk_pct": 0.2953913538915052,
+              "mean_test_accuracy_drop_pp": 0.33359106486250006
+            },
+            "source_only": {
+              "setting": [
+                40,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 15.562573141093647,
+              "realized_risk_pct": 0.6960007598342378,
+              "total_steps_saved_pct": 39.32627293005147,
+              "test_covered_risk_pct": 0.005015300983068019,
+              "mean_test_accuracy_drop_pp": 0.004984949312499987
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.30000000000000004,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                30,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 17.045617559362437,
+              "realized_risk_pct": 0.3308068154482187,
+              "total_steps_saved_pct": 34.519423814031356,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.3,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 37.085381922156785,
+              "realized_risk_pct": 0.3286400266509814,
+              "total_steps_saved_pct": 33.5040483645839,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.3,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 37.085381922156785,
+              "realized_risk_pct": 0.3286400266509814,
+              "total_steps_saved_pct": 33.5040483645839,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                30,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 17.045617559362437,
+              "realized_risk_pct": 0.3308068154482187,
+              "total_steps_saved_pct": 34.519423814031356,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.35000000000000003,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                32,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 20.106306103887885,
+              "realized_risk_pct": 0.8733397451526747,
+              "total_steps_saved_pct": 42.593486106241585,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 0.3851601775975663,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 0.3851601775975663,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                30,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 19.30253792933154,
+              "realized_risk_pct": 0.5962135398005824,
+              "total_steps_saved_pct": 39.01332287245057,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.4,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                26,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 22.734529885057857,
+              "realized_risk_pct": 0.7149278160535923,
+              "total_steps_saved_pct": 41.77955659364516,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 0.3851601775975663,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 0.3851601775975663,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                25,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 21.132262343900766,
+              "realized_risk_pct": 0.45275983934898584,
+              "total_steps_saved_pct": 37.976945297261665,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.45,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                26,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 25.102821506843704,
+              "realized_risk_pct": 1.024659263408547,
+              "total_steps_saved_pct": 46.32823427427451,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 0.3851601775975663,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 0.3851601775975663,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 23.627381515732694,
+              "realized_risk_pct": 0.7360373201492278,
+              "total_steps_saved_pct": 42.52127166091524,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.5,
+          "displayed": true,
+          "policies": {
+            "matched": {
+              "setting": [
+                24,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 27.332307404368937,
+              "realized_risk_pct": 1.116663276265797,
+              "total_steps_saved_pct": 48.27257732209295,
+              "test_covered_risk_pct": 0.029535809667750882,
+              "mean_test_accuracy_drop_pp": 0.018976913037500043
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 0.3851601775975663,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": 0.5055329373448402,
+              "mean_test_accuracy_drop_pp": 0.44430187463750015
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 0.3851601775975663,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": 0.5055329373448402,
+              "mean_test_accuracy_drop_pp": 0.44430187463750015
+            },
+            "source_only": {
+              "setting": [
+                20,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 26.251740963841442,
+              "realized_risk_pct": 0.6253938644021814,
+              "total_steps_saved_pct": 42.2782540834738,
+              "test_covered_risk_pct": 0.026457604395059522,
+              "mean_test_accuracy_drop_pp": 0.01677708206250006
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.55,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                19,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 30.563871894969623,
+              "realized_risk_pct": 1.0028244264224155,
+              "total_steps_saved_pct": 48.64130719438739,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 42.634326428174425,
+              "realized_risk_pct": 0.5122692331597328,
+              "total_steps_saved_pct": 37.8081346196691,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 42.634326428174425,
+              "realized_risk_pct": 0.5122692331597328,
+              "total_steps_saved_pct": 37.8081346196691,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                20,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 29.178765695652782,
+              "realized_risk_pct": 0.9472346203193623,
+              "total_steps_saved_pct": 47.432154402702956,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.6000000000000001,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                19,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 33.90512345407454,
+              "realized_risk_pct": 1.3506512213644255,
+              "total_steps_saved_pct": 53.9588614897407,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 42.634326428174425,
+              "realized_risk_pct": 0.5122692331597328,
+              "total_steps_saved_pct": 37.8081346196691,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 42.634326428174425,
+              "realized_risk_pct": 0.5122692331597328,
+              "total_steps_saved_pct": 37.8081346196691,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                15,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 33.7436785980886,
+              "realized_risk_pct": 1.0151963064847334,
+              "total_steps_saved_pct": 49.133878363984465,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.65,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                15,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 37.06765713968123,
+              "realized_risk_pct": 1.3019585553544342,
+              "total_steps_saved_pct": 54.10780058447744,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 42.634326428174425,
+              "realized_risk_pct": 0.5122692331597328,
+              "total_steps_saved_pct": 37.8081346196691,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 42.634326428174425,
+              "realized_risk_pct": 0.5122692331597328,
+              "total_steps_saved_pct": 37.8081346196691,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                15,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 37.06765713968123,
+              "realized_risk_pct": 1.3019585553544342,
+              "total_steps_saved_pct": 54.10780058447744,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.7000000000000001,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                13,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 40.90013446343667,
+              "realized_risk_pct": 1.476687735245753,
+              "total_steps_saved_pct": 57.295026833002524,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 42.634326428174425,
+              "realized_risk_pct": 0.5122692331597328,
+              "total_steps_saved_pct": 37.8081346196691,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 42.634326428174425,
+              "realized_risk_pct": 0.5122692331597328,
+              "total_steps_saved_pct": 37.8081346196691,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                16,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 39.307430641433726,
+              "realized_risk_pct": 1.5891946972442719,
+              "total_steps_saved_pct": 58.44254899593355,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.75,
+          "displayed": true,
+          "policies": {
+            "matched": {
+              "setting": [
+                12,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 43.220844865260936,
+              "realized_risk_pct": 1.5971796881343387,
+              "total_steps_saved_pct": 59.21056191663319,
+              "test_covered_risk_pct": 0.36500624831015627,
+              "mean_test_accuracy_drop_pp": 0.30831482022500006
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 42.634326428174425,
+              "realized_risk_pct": 0.5122692331597328,
+              "total_steps_saved_pct": 37.8081346196691,
+              "test_covered_risk_pct": 0.6573881422970382,
+              "mean_test_accuracy_drop_pp": 0.561103103875
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 42.634326428174425,
+              "realized_risk_pct": 0.5122692331597328,
+              "total_steps_saved_pct": 37.8081346196691,
+              "test_covered_risk_pct": 0.6573881422970382,
+              "mean_test_accuracy_drop_pp": 0.561103103875
+            },
+            "source_only": {
+              "setting": [
+                12,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 43.220844865260936,
+              "realized_risk_pct": 1.5971796881343387,
+              "total_steps_saved_pct": 59.21056191663319,
+              "test_covered_risk_pct": 0.36500624831015627,
+              "mean_test_accuracy_drop_pp": 0.30831482022500006
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.8,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                11,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 45.829167083405444,
+              "realized_risk_pct": 1.730609432497382,
+              "total_steps_saved_pct": 61.18208102563176,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.2,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 48.31025258990054,
+              "realized_risk_pct": 0.7217915834244318,
+              "total_steps_saved_pct": 43.43050619339657,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.2,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 48.31025258990054,
+              "realized_risk_pct": 0.7217915834244318,
+              "total_steps_saved_pct": 43.43050619339657,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                12,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 43.220844865260936,
+              "realized_risk_pct": 1.5971796881343387,
+              "total_steps_saved_pct": 59.21056191663319,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.8500000000000001,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                10,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 48.61251030283966,
+              "realized_risk_pct": 1.864578463441869,
+              "total_steps_saved_pct": 63.061804380972845,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.2,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 48.31025258990054,
+              "realized_risk_pct": 0.7217915834244318,
+              "total_steps_saved_pct": 43.43050619339657,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.2,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 48.31025258990054,
+              "realized_risk_pct": 0.7217915834244318,
+              "total_steps_saved_pct": 43.43050619339657,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                10,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 48.61251030283966,
+              "realized_risk_pct": 1.864578463441869,
+              "total_steps_saved_pct": 63.061804380972845,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.9,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                12,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 47.77451775715778,
+              "realized_risk_pct": 2.0172132448378393,
+              "total_steps_saved_pct": 65.00702792818285,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.2,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 48.31025258990054,
+              "realized_risk_pct": 0.7217915834244318,
+              "total_steps_saved_pct": 43.43050619339657,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.2,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 48.31025258990054,
+              "realized_risk_pct": 0.7217915834244318,
+              "total_steps_saved_pct": 43.43050619339657,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                12,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 47.77451775715778,
+              "realized_risk_pct": 2.0172132448378393,
+              "total_steps_saved_pct": 65.00702792818285,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.9500000000000001,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                7,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 54.32889929300109,
+              "realized_risk_pct": 2.136508244813988,
+              "total_steps_saved_pct": 65.34667203847684,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.2,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 48.31025258990054,
+              "realized_risk_pct": 0.7217915834244318,
+              "total_steps_saved_pct": 43.43050619339657,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.2,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 48.31025258990054,
+              "realized_risk_pct": 0.7217915834244318,
+              "total_steps_saved_pct": 43.43050619339657,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                12,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 47.77451775715778,
+              "realized_risk_pct": 2.0172132448378393,
+              "total_steps_saved_pct": 65.00702792818285,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 1.0,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                11,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 50.37181558576262,
+              "realized_risk_pct": 2.1537871737938934,
+              "total_steps_saved_pct": 66.78106462072626,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.2,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 48.31025258990054,
+              "realized_risk_pct": 0.7217915834244318,
+              "total_steps_saved_pct": 43.43050619339657,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.2,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 48.31025258990054,
+              "realized_risk_pct": 0.7217915834244318,
+              "total_steps_saved_pct": 43.43050619339657,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                12,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 47.77451775715778,
+              "realized_risk_pct": 2.0172132448378393,
+              "total_steps_saved_pct": 65.00702792818285,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 0.0,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                150,
+                0.001
+              ],
+              "mean_per_run_saved_pct": 3.6318177352141734,
+              "realized_risk_pct": 0.2145922746781116,
+              "total_steps_saved_pct": 14.75873703020959,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": null,
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": 0.0,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": null,
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": 0.0,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": null,
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": 0.0,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 0.25,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                141,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 6.4393041885627404,
+              "realized_risk_pct": 1.502145922746781,
+              "total_steps_saved_pct": 24.558284799814743,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": null,
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": 0.0,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": null,
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": 0.0,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": null,
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": 0.0,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 0.5,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                71,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 10.200310405876696,
+              "realized_risk_pct": 5.364806866952789,
+              "total_steps_saved_pct": 32.2773115569996,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.5,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 18.11104776774464,
+              "realized_risk_pct": 0.6437768240343348,
+              "total_steps_saved_pct": 13.204748542894452,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.5,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 18.11104776774464,
+              "realized_risk_pct": 0.6437768240343348,
+              "total_steps_saved_pct": 13.204748542894452,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                80,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 9.503710693076009,
+              "realized_risk_pct": 4.434907010014306,
+              "total_steps_saved_pct": 31.02900506059004,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 0.7500000000000001,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                60,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 9.816934370736703,
+              "realized_risk_pct": 3.3619456366237483,
+              "total_steps_saved_pct": 30.235164327489407,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.5,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 20.716038108585163,
+              "realized_risk_pct": 0.7153075822603719,
+              "total_steps_saved_pct": 16.87559099193002,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.5,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 20.716038108585163,
+              "realized_risk_pct": 0.7153075822603719,
+              "total_steps_saved_pct": 16.87559099193002,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                60,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 9.816934370736703,
+              "realized_risk_pct": 3.3619456366237483,
+              "total_steps_saved_pct": 30.235164327489407,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 1.0,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                50,
+                0.001
+              ],
+              "mean_per_run_saved_pct": 7.224132512495985,
+              "realized_risk_pct": 0.5722460658082976,
+              "total_steps_saved_pct": 22.94381837916134,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.4,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 28.28715722549729,
+              "realized_risk_pct": 1.5736766809728182,
+              "total_steps_saved_pct": 24.596620388708445,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.4,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 28.28715722549729,
+              "realized_risk_pct": 1.5736766809728182,
+              "total_steps_saved_pct": 24.596620388708445,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                50,
+                0.001
+              ],
+              "mean_per_run_saved_pct": 7.224132512495985,
+              "realized_risk_pct": 0.5722460658082976,
+              "total_steps_saved_pct": 22.94381837916134,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 1.25,
+          "displayed": true,
+          "policies": {
+            "matched": {
+              "setting": [
+                50,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 10.886016336535041,
+              "realized_risk_pct": 4.577968526466381,
+              "total_steps_saved_pct": 32.214748739619104,
+              "test_covered_risk_pct": 0.0,
+              "mean_test_accuracy_drop_pp": 0.0
+            },
+            "expanded": {
+              "setting": [
+                0.4,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 28.28715722549729,
+              "realized_risk_pct": 1.5736766809728182,
+              "total_steps_saved_pct": 24.596620388708445,
+              "test_covered_risk_pct": 2.375,
+              "mean_test_accuracy_drop_pp": 0.2213178011750002
+            },
+            "fraction": {
+              "setting": [
+                0.4,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 28.28715722549729,
+              "realized_risk_pct": 1.5736766809728182,
+              "total_steps_saved_pct": 24.596620388708445,
+              "test_covered_risk_pct": 2.375,
+              "mean_test_accuracy_drop_pp": 0.2213178011750002
+            },
+            "source_only": {
+              "setting": [
+                50,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 10.886016336535041,
+              "realized_risk_pct": 4.577968526466381,
+              "total_steps_saved_pct": 32.214748739619104,
+              "test_covered_risk_pct": 0.0,
+              "mean_test_accuracy_drop_pp": 0.0
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 1.5000000000000002,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                50,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 12.448117202003957,
+              "realized_risk_pct": 7.510729613733906,
+              "total_steps_saved_pct": 36.44898806914158,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.4,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 28.28715722549729,
+              "realized_risk_pct": 1.5736766809728182,
+              "total_steps_saved_pct": 24.596620388708445,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.4,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 28.28715722549729,
+              "realized_risk_pct": 1.5736766809728182,
+              "total_steps_saved_pct": 24.596620388708445,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                50,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 12.448117202003957,
+              "realized_risk_pct": 7.510729613733906,
+              "total_steps_saved_pct": 36.44898806914158,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 1.7500000000000002,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                40,
+                0.0
+              ],
+              "mean_per_run_saved_pct": 5.1588022427331515,
+              "realized_risk_pct": 0.7153075822603719,
+              "total_steps_saved_pct": 13.517123907861839,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.3,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 30.293591761683512,
+              "realized_risk_pct": 2.503576537911302,
+              "total_steps_saved_pct": 25.091908426005894,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.3,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 30.293591761683512,
+              "realized_risk_pct": 2.503576537911302,
+              "total_steps_saved_pct": 25.091908426005894,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                40,
+                0.0
+              ],
+              "mean_per_run_saved_pct": 5.1588022427331515,
+              "realized_risk_pct": 0.7153075822603719,
+              "total_steps_saved_pct": 13.517123907861839,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 2.0,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                40,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 11.868587433086464,
+              "realized_risk_pct": 3.0758226037195993,
+              "total_steps_saved_pct": 30.747996913536447,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.3,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 33.41256598923145,
+              "realized_risk_pct": 2.7896995708154506,
+              "total_steps_saved_pct": 28.38824199343799,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.3,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 33.41256598923145,
+              "realized_risk_pct": 2.7896995708154506,
+              "total_steps_saved_pct": 28.38824199343799,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                40,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 11.868587433086464,
+              "realized_risk_pct": 3.0758226037195993,
+              "total_steps_saved_pct": 30.747996913536447,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 2.25,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                38,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 12.656067544510538,
+              "realized_risk_pct": 3.4334763948497855,
+              "total_steps_saved_pct": 31.314534869932597,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.3,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 37.085381922156785,
+              "realized_risk_pct": 3.9341917024320456,
+              "total_steps_saved_pct": 33.5040483645839,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.3,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 37.085381922156785,
+              "realized_risk_pct": 3.9341917024320456,
+              "total_steps_saved_pct": 33.5040483645839,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                40,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 13.552756865685923,
+              "realized_risk_pct": 6.36623748211731,
+              "total_steps_saved_pct": 34.67965637016586,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 2.5,
+          "displayed": true,
+          "policies": {
+            "matched": {
+              "setting": [
+                38,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 14.438442529896863,
+              "realized_risk_pct": 6.723891273247497,
+              "total_steps_saved_pct": 35.36639802574213,
+              "test_covered_risk_pct": 0.125,
+              "mean_test_accuracy_drop_pp": 0.005009949312499984
+            },
+            "expanded": {
+              "setting": [
+                0.3,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 37.085381922156785,
+              "realized_risk_pct": 3.9341917024320456,
+              "total_steps_saved_pct": 33.5040483645839,
+              "test_covered_risk_pct": 5.875,
+              "mean_test_accuracy_drop_pp": 0.3501285418125001
+            },
+            "fraction": {
+              "setting": [
+                0.3,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 37.085381922156785,
+              "realized_risk_pct": 3.9341917024320456,
+              "total_steps_saved_pct": 33.5040483645839,
+              "test_covered_risk_pct": 5.875,
+              "mean_test_accuracy_drop_pp": 0.3501285418125001
+            },
+            "source_only": {
+              "setting": [
+                40,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 15.562573141093647,
+              "realized_risk_pct": 9.012875536480687,
+              "total_steps_saved_pct": 39.32627293005147,
+              "test_covered_risk_pct": 0.125,
+              "mean_test_accuracy_drop_pp": 0.004984949312499987
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 2.75,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                38,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 16.592804461350397,
+              "realized_risk_pct": 9.513590844062946,
+              "total_steps_saved_pct": 40.11263476548622,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.3,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 37.085381922156785,
+              "realized_risk_pct": 3.9341917024320456,
+              "total_steps_saved_pct": 33.5040483645839,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.3,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 37.085381922156785,
+              "realized_risk_pct": 3.9341917024320456,
+              "total_steps_saved_pct": 33.5040483645839,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                40,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 15.562573141093647,
+              "realized_risk_pct": 9.012875536480687,
+              "total_steps_saved_pct": 39.32627293005147,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 3.0000000000000004,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                38,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 16.592804461350397,
+              "realized_risk_pct": 9.513590844062946,
+              "total_steps_saved_pct": 40.11263476548622,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.3,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 37.085381922156785,
+              "realized_risk_pct": 3.9341917024320456,
+              "total_steps_saved_pct": 33.5040483645839,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.3,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 37.085381922156785,
+              "realized_risk_pct": 3.9341917024320456,
+              "total_steps_saved_pct": 33.5040483645839,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                40,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 15.562573141093647,
+              "realized_risk_pct": 9.012875536480687,
+              "total_steps_saved_pct": 39.32627293005147,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 3.25,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                32,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 17.74402721756001,
+              "realized_risk_pct": 7.510729613733906,
+              "total_steps_saved_pct": 37.76572551161229,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 4.363376251788269,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 4.363376251788269,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                30,
+                0.001
+              ],
+              "mean_per_run_saved_pct": 13.617239554422495,
+              "realized_risk_pct": 1.502145922746781,
+              "total_steps_saved_pct": 27.585391801120686,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 3.5000000000000004,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                32,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 20.106306103887885,
+              "realized_risk_pct": 10.658082975679543,
+              "total_steps_saved_pct": 42.593486106241585,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 4.363376251788269,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 4.363376251788269,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                30,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 19.30253792933154,
+              "realized_risk_pct": 8.082975679542203,
+              "total_steps_saved_pct": 39.01332287245057,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 3.75,
+          "displayed": true,
+          "policies": {
+            "matched": {
+              "setting": [
+                32,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 20.106306103887885,
+              "realized_risk_pct": 10.658082975679543,
+              "total_steps_saved_pct": 42.593486106241585,
+              "test_covered_risk_pct": 0.25,
+              "mean_test_accuracy_drop_pp": 0.008660241262499993
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 4.363376251788269,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": 6.875,
+              "mean_test_accuracy_drop_pp": 0.44430187463750015
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 4.363376251788269,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": 6.875,
+              "mean_test_accuracy_drop_pp": 0.44430187463750015
+            },
+            "source_only": {
+              "setting": [
+                30,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 19.30253792933154,
+              "realized_risk_pct": 8.082975679542203,
+              "total_steps_saved_pct": 39.01332287245057,
+              "test_covered_risk_pct": 0.25,
+              "mean_test_accuracy_drop_pp": 0.011094468362500028
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 4.0,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                30,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 21.546710717088022,
+              "realized_risk_pct": 11.087267525035765,
+              "total_steps_saved_pct": 43.54118455951175,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 4.363376251788269,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 4.363376251788269,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                30,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 21.546710717088022,
+              "realized_risk_pct": 11.087267525035765,
+              "total_steps_saved_pct": 43.54118455951175,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 4.25,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                26,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 22.734529885057857,
+              "realized_risk_pct": 9.227467811158798,
+              "total_steps_saved_pct": 41.77955659364516,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 4.363376251788269,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 4.363376251788269,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                25,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 21.132262343900766,
+              "realized_risk_pct": 6.723891273247497,
+              "total_steps_saved_pct": 37.976945297261665,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 4.5,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 23.627381515732694,
+              "realized_risk_pct": 9.585121602288984,
+              "total_steps_saved_pct": 42.52127166091524,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 4.363376251788269,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 38.655245506951,
+              "realized_risk_pct": 4.363376251788269,
+              "total_steps_saved_pct": 32.57637452486198,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 23.627381515732694,
+              "realized_risk_pct": 9.585121602288984,
+              "total_steps_saved_pct": 42.52127166091524,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 4.75,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                26,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 25.102821506843704,
+              "realized_risk_pct": 12.303290414878397,
+              "total_steps_saved_pct": 46.32823427427451,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 42.634326428174425,
+              "realized_risk_pct": 6.437768240343348,
+              "total_steps_saved_pct": 37.8081346196691,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 42.634326428174425,
+              "realized_risk_pct": 6.437768240343348,
+              "total_steps_saved_pct": 37.8081346196691,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                25,
+                0.01
+              ],
+              "mean_per_run_saved_pct": 23.627381515732694,
+              "realized_risk_pct": 9.585121602288984,
+              "total_steps_saved_pct": 42.52127166091524,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 5.0,
+          "displayed": false,
+          "policies": {
+            "matched": {
+              "setting": [
+                25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 26.205793335829085,
+              "realized_risk_pct": 12.589413447782546,
+              "total_steps_saved_pct": 47.339915343828366,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 42.634326428174425,
+              "realized_risk_pct": 6.437768240343348,
+              "total_steps_saved_pct": 37.8081346196691,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 42.634326428174425,
+              "realized_risk_pct": 6.437768240343348,
+              "total_steps_saved_pct": 37.8081346196691,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 26.205793335829085,
+              "realized_risk_pct": 12.589413447782546,
+              "total_steps_saved_pct": 47.339915343828366,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        }
+      ]
+    },
+    "lcbench": {
+      "source_runs": 1742,
+      "target_runs": 3500,
+      "test_covered_runs": null,
+      "source_horizons": [
+        13,
+        22,
+        36,
+        38,
+        40,
+        44,
+        49,
+        52,
+        53,
+        126,
+        200,
+        251,
+        501,
+        1414
+      ],
+      "source_only_counts": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        18,
+        19,
+        20,
+        21,
+        22,
+        24,
+        25,
+        26,
+        30,
+        32,
+        38,
+        40,
+        50,
+        60,
+        63,
+        71,
+        75,
+        80,
+        100,
+        125,
+        126,
+        141,
+        150,
+        200,
+        212,
+        250,
+        283,
+        354,
+        424,
+        566,
+        707
+      ],
+      "changed_selections_this_sweep": {
+        "capped_val_regret_pct": 0,
+        "premature_rate_pct": 0
+      },
+      "rows": [
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.25,
+          "displayed": true,
+          "policies": {
+            "matched": {
+              "setting": [
+                60,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.4,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 30.655428571428573,
+              "realized_risk_pct": 0.0915600470177575,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.4,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 30.655428571428573,
+              "realized_risk_pct": 0.0915600470177575,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                60,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.5,
+          "displayed": true,
+          "policies": {
+            "matched": {
+              "setting": [
+                38,
+                0.001
+              ],
+              "mean_per_run_saved_pct": 3.653142857142857,
+              "realized_risk_pct": 2.4491128500421143e-05,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.3,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 40.41771428571428,
+              "realized_risk_pct": 0.21824690882773282,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.3,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 40.41771428571428,
+              "realized_risk_pct": 0.21824690882773282,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                38,
+                0.001
+              ],
+              "mean_per_run_saved_pct": 3.653142857142857,
+              "realized_risk_pct": 2.4491128500421143e-05,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "capped_val_regret_pct",
+          "source_cap_pct": 0.75,
+          "displayed": true,
+          "policies": {
+            "matched": {
+              "setting": [
+                32,
+                0.001
+              ],
+              "mean_per_run_saved_pct": 6.996571428571428,
+              "realized_risk_pct": 0.0002466315668710656,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 48.012,
+              "realized_risk_pct": 0.4224270092657074,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.25,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 48.012,
+              "realized_risk_pct": 0.4224270092657074,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                32,
+                0.001
+              ],
+              "mean_per_run_saved_pct": 6.996571428571428,
+              "realized_risk_pct": 0.0002466315668710656,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 1.25,
+          "displayed": true,
+          "policies": {
+            "matched": {
+              "setting": [
+                100,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.5,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 16.568571428571428,
+              "realized_risk_pct": 0.11428571428571428,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.5,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 16.568571428571428,
+              "realized_risk_pct": 0.11428571428571428,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                100,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 2.5,
+          "displayed": true,
+          "policies": {
+            "matched": {
+              "setting": [
+                60,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.4,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 30.655428571428573,
+              "realized_risk_pct": 0.5714285714285714,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.4,
+                0.02
+              ],
+              "mean_per_run_saved_pct": 30.655428571428573,
+              "realized_risk_pct": 0.5714285714285714,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                60,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        },
+        {
+          "risk": "premature_rate_pct",
+          "source_cap_pct": 3.75,
+          "displayed": true,
+          "policies": {
+            "matched": {
+              "setting": [
+                60,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "expanded": {
+              "setting": [
+                0.3,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 30.25257142857143,
+              "realized_risk_pct": 1.1142857142857143,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "fraction": {
+              "setting": [
+                0.3,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 30.25257142857143,
+              "realized_risk_pct": 1.1142857142857143,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            },
+            "source_only": {
+              "setting": [
+                60,
+                0.005
+              ],
+              "mean_per_run_saved_pct": 0.0,
+              "realized_risk_pct": 0.0,
+              "total_steps_saved_pct": null,
+              "test_covered_risk_pct": null,
+              "mean_test_accuracy_drop_pp": null
+            }
+          }
+        }
+      ]
+    }
+  }
+}
