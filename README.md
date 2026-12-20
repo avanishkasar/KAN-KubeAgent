@@ -1,20 +1,20 @@
-# Early stopping across training budgets with budget-relative patience (anonymous review copy)
+# Budget-relative patience for early stopping (anonymous review copy)
 
 Code, recorded learning curves and archived outputs for the anonymous TMLR submission
-*Early Stopping Across Training Budgets with Budget-Relative Patience*.
-The replay tables use the archived JSON in `experiments/results/jmlr/`.
+*Budget-Relative Patience for Early Stopping: Savings on LCBench, Cap Failures on PD1*.
+The replay tables use the archived JSON in [`experiments/results/jmlr/`](experiments/results/jmlr/). The manuscript and artifact-supplement sources are in [`paper/tmlr/`](paper/tmlr/).
 The earlier live experiment uses `experiments/results/closed_loop*.json`.
 
 ## Contents
 
 | Path | What it holds |
 |------|---------------|
-| `experiments/data_public/` | Curve subsets converted from LCBench, NAS-Bench-201 and PD1 (see the paper's data section for sources and licences) |
-| `experiments/data_v2/` | The own v2 recorded curves (MNIST, Fashion-MNIST, CIFAR-10 workloads) |
-| `experiments/jmlr/` | Replay, calibration, gate fitting, bootstrap and Holm analysis (`phase2c.py`), operating points, figures |
-| `experiments/results/jmlr/*.json` | Archived replay outputs, including bootstrap intervals and split-level selections for the main replay |
-| `experiments/results/jmlr/run_*.cmd` | Windows batch launchers with the original output locations |
-| `kan_gate/` | Features, hindsight labels, KAN fitting and symbolic extraction |
+| [`experiments/data_public/`](experiments/data_public/) | Curve subsets converted from LCBench, NAS-Bench-201 and PD1 (see the paper's data section for sources and licences) |
+| [`experiments/data_v2/`](experiments/data_v2/) | The own v2 recorded curves (MNIST, Fashion-MNIST, CIFAR-10 workloads) |
+| [`experiments/jmlr/`](experiments/jmlr/) | Replay, calibration, gate fitting, bootstrap and Holm analysis (`phase2c.py`), operating points, figures |
+| [`experiments/results/jmlr/*.json`](experiments/results/jmlr/) | Archived replay outputs, including bootstrap intervals and split-level selections for the main replay |
+| [`experiments/results/jmlr/run_*.cmd`](experiments/results/jmlr/) | Windows batch launchers with the original output locations |
+| [`kan_gate/`](kan_gate/) | Features, hindsight labels, KAN fitting and symbolic extraction |
 | `agents/`, `dashboard/`, `training/` | The earlier live prototype (Section "Earlier live experiment"); not needed for the replay results |
 
 ## Setup
@@ -36,7 +36,7 @@ python -m pip install psutil threadpoolctl
 The second line installs direct replay imports missing from the pinned file.
 The Windows launchers that call `.venv-p1/Scripts/python.exe` expect the environment at `.venv-p1` in the repository root. Launchers that call `python` use the active interpreter.
 
-LC-PFN replay reads the shipped `experiments/results/jmlr/lcpfn_scores.json`. To regenerate the scores with `python -m experiments.jmlr.lcpfn_scores`, use a separate Python 3.10 environment with NumPy, Torch 1.11 and the `lcpfn` package. The older symbolic-fit launcher `run_pending.cmd` also requires PySR.
+LC-PFN replay reads the shipped [`experiments/results/jmlr/lcpfn_scores.json`](experiments/results/jmlr/lcpfn_scores.json). To regenerate the scores with `python -m experiments.jmlr.lcpfn_scores`, use a separate Python 3.10 environment with NumPy, Torch 1.11 and the `lcpfn` package. The older symbolic-fit launcher `run_pending.cmd` also requires PySR.
 
 ## Reproducing the tables
 
